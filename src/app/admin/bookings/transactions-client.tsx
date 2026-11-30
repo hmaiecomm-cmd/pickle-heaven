@@ -471,8 +471,10 @@ function ProductManagementTab() {
   const [search, setSearch] = React.useState('')
   const [saving, setSaving] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
+  const [uploading, setUploading] = React.useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
   const [formData, setFormData] = React.useState<Record<string, any>>({})
+  const [dragActive, setDragActive] = React.useState(false)
   const { toast } = useToast()
 
   const loadProducts = React.useCallback(() => {
@@ -561,6 +563,57 @@ function ProductManagementTab() {
     }
   }
 
+  const handleImageUpload = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast('只接受圖片文件', 'error')
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast('文件大小超過 5MB 限制', 'error')
+      return
+    }
+
+    setUploading(true)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await fetch('/api/admin/product-management/upload', {
+        method: 'POST',
+        body: form,
+      })
+      if (!res.ok) throw new Error('上傳失敗')
+      const data = await res.json()
+      setFormData({ ...formData, imageUrl: data.imageUrl })
+      toast('圖片上傳成功', 'success')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '上傳失敗', 'error')
+    } finally {
+      setUploading(false)
+      setDragActive(false)
+    }
+  }
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true)
+    } else if (e.type === 'dragleave') {
+      setDragActive(false)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragActive(false)
+    const files = e.dataTransfer.files
+    if (files && files[0]) {
+      handleImageUpload(files[0])
+    }
+  }
+
   return (
     <div className="lg:grid lg:grid-cols-[40%_60%] lg:items-start lg:gap-4 space-y-4 lg:space-y-0">
       {/* 左側：商品清單 */}
@@ -610,12 +663,34 @@ function ProductManagementTab() {
           <>
             {/* 編輯區 */}
             <div className="rounded-2xl border border-zinc-200 bg-white p-6 space-y-4 max-h-[700px] overflow-y-auto">
-              <div className="aspect-video rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-400">
-                {selected.imageUrl ? (
-                  <img src={selected.imageUrl} alt={selected.name} className="w-full h-full object-cover rounded-lg" />
+              <div
+                onDragEnter={handleDrag}
+                onDragLeave={handleDrag}
+                onDragOver={handleDrag}
+                onDrop={handleDrop}
+                className={`aspect-video rounded-lg flex items-center justify-center text-zinc-400 cursor-pointer transition-colors ${
+                  dragActive ? 'bg-green-100 border-2 border-green-500' : 'bg-zinc-100 border-2 border-transparent'
+                }`}
+              >
+                {(formData.imageUrl || selected.imageUrl) ? (
+                  <img src={formData.imageUrl || selected.imageUrl} alt={selected.name} className="w-full h-full object-cover rounded-lg" />
+                ) : uploading ? (
+                  <div className="text-center">
+                    <div className="text-sm mb-2">上傳中...</div>
+                    <div className="w-8 h-8 border-4 border-zinc-300 border-t-green-600 rounded-full animate-spin mx-auto" />
+                  </div>
                 ) : (
-                  '無圖片'
+                  <div className="text-center pointer-events-none">
+                    <div className="text-lg mb-2">📸</div>
+                    <div className="text-sm">拖曳圖片或點擊上傳</div>
+                  </div>
                 )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0])}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
               </div>
 
               <div className="space-y-3">
