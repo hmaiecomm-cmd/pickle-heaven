@@ -67,12 +67,12 @@ export function TransactionsClient({
   vouchers?: VoucherWithUser[]
   openOrderId: string | null
   openRefund: boolean
-  openTab?: 'venue' | 'activity' | 'products' | 'points'
+  openTab?: 'venue' | 'activity' | 'products' | 'product-management' | 'points'
   perms: { refund: boolean; invoice: boolean; access?: boolean; accessGrant?: boolean }
 }) {
   const router = useRouter()
   const { toast } = useToast()
-  const [tab, setTab] = React.useState<'venue' | 'activity' | 'products' | 'points'>(openTab || 'venue')
+  const [tab, setTab] = React.useState<'venue' | 'activity' | 'products' | 'product-management' | 'points'>(openTab || 'venue')
   const [data, setData] = React.useState(initial)
   const [draft, setDraft] = React.useState<Query>(initial.query)
   const [loading, setLoading] = React.useState(false)
@@ -349,6 +349,10 @@ export function TransactionsClient({
         <ProductOrdersTab />
       )}
 
+      {tab === 'product-management' && (
+        <ProductManagementTab />
+      )}
+
       {tab === 'points' && (
         <div className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
@@ -456,6 +460,168 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
     <button type="button" onClick={onClick} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-zinc-100" aria-label="關閉">
       <X className="h-5 w-5" aria-hidden />
     </button>
+  )
+}
+
+// 商品管理分頁組件（版本 A）
+function ProductManagementTab() {
+  const [products, setProducts] = React.useState<any[]>([])
+  const [selectedProduct, setSelectedProduct] = React.useState<string | null>(null)
+  const [loading, setLoading] = React.useState(false)
+  const [search, setSearch] = React.useState('')
+  const { toast } = useToast()
+
+  React.useEffect(() => {
+    setLoading(true)
+    fetch('/api/admin/product-management')
+      .then(r => r.json())
+      .then(data => { setProducts(data); setLoading(false) })
+      .catch(err => { toast('載入商品失敗', 'error'); setLoading(false) })
+  }, [toast])
+
+  const filtered = products.filter(p =>
+    p.name.includes(search) || p.sku.includes(search)
+  )
+
+  const selected = selectedProduct ? products.find(p => p.id === selectedProduct) : null
+
+  return (
+    <div className="lg:grid lg:grid-cols-[40%_60%] lg:items-start lg:gap-4 space-y-4 lg:space-y-0">
+      {/* 左側：商品清單 */}
+      <div className="space-y-3 lg:block hidden">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜尋商品名稱或 SKU..."
+            className="w-full h-10 rounded-lg border border-zinc-300 pl-9 pr-3 text-sm"
+          />
+        </div>
+
+        <div className="rounded-2xl border border-zinc-200 bg-white overflow-hidden max-h-[600px] overflow-y-auto">
+          {filtered.length === 0 ? (
+            <div className="p-6 text-center text-sm text-zinc-600">沒有商品</div>
+          ) : (
+            <ul className="divide-y">
+              {filtered.map(p => (
+                <li key={p.id}>
+                  <button
+                    onClick={() => setSelectedProduct(p.id)}
+                    className={`w-full text-left p-3 flex gap-3 hover:bg-zinc-50 ${
+                      selectedProduct === p.id ? 'bg-green-50 border-l-2 border-green-600' : ''
+                    }`}
+                  >
+                    <div className="w-12 h-12 rounded bg-zinc-100 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium truncate">{p.name}</div>
+                      <div className="text-xs text-zinc-500">{p.category}</div>
+                      <div className="text-xs text-zinc-500 mt-1">
+                        {p.published ? '✅ 已上架' : '📋 草稿'}
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <button className="w-full h-10 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700">
+          + 新增商品
+        </button>
+      </div>
+
+      {/* 右側：商品編輯 + 預覽 */}
+      <div className="lg:grid lg:grid-cols-[1fr_250px] lg:gap-4 space-y-4 lg:space-y-0">
+        {selectedProduct && selected ? (
+          <>
+            {/* 編輯區 */}
+            <div className="rounded-2xl border border-zinc-200 bg-white p-6 space-y-4 max-h-[700px] overflow-y-auto">
+              <div className="aspect-video rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-400">
+                {selected.imageUrl ? (
+                  <img src={selected.imageUrl} alt={selected.name} className="w-full h-full object-cover rounded-lg" />
+                ) : (
+                  '無圖片'
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-medium">商品名稱</label>
+                  <input
+                    defaultValue={selected.name}
+                    className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-medium">商品描述</label>
+                  <textarea
+                    defaultValue={selected.description}
+                    className="w-full h-24 mt-1 rounded-lg border border-zinc-300 p-3 text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-medium">原價</label>
+                    <input
+                      type="number"
+                      defaultValue={selected.price}
+                      className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium">售價</label>
+                    <input
+                      type="number"
+                      defaultValue={selected.price}
+                      className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 pt-2 border-t">
+                  <input type="checkbox" defaultChecked={selected.published} />
+                  <label className="text-xs">立即上架</label>
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <button className="flex-1 h-10 rounded-lg border border-zinc-300 text-sm font-medium">
+                    儲存草稿
+                  </button>
+                  <button className="flex-1 h-10 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700">
+                    儲存並發布
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* 前台預覽 */}
+            <div className="hidden lg:block rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="text-xs font-semibold mb-3">📱 前台預覽</div>
+              <div className="border border-zinc-200 rounded-lg p-3 space-y-2">
+                <div className="aspect-square rounded bg-zinc-100" />
+                <div className="text-xs font-medium line-clamp-2">{selected.name}</div>
+                <div className="text-xs text-zinc-500 line-clamp-2">{selected.description}</div>
+                <div className="flex gap-1 text-xs">
+                  <span className="font-semibold text-green-600">NT${selected.price}</span>
+                  <span className="text-zinc-400 line-through">NT${selected.price}</span>
+                </div>
+                <button className="w-full h-8 rounded bg-green-600 text-white text-xs font-medium hover:bg-green-700">
+                  加入購物車
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-600">
+            {loading ? '載入中...' : '請選擇商品進行編輯'}
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 

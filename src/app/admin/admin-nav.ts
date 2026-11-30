@@ -54,7 +54,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: '管理者設定', href: '/admin/settings/staff', permission: 'staff' },
       { label: '球館基本資料', href: '/admin/settings', permission: 'settings', exact: true },
       { label: '官網頁面管理', href: '/admin/home', permission: 'settings' },
-      { label: '商城商品上架', href: '/admin/products', permission: 'settings' },
+      { label: '商城商品上架', href: '/admin/product-management', permission: 'settings' },
       { label: '進貨管理', href: '/admin/inventory/inbound', permission: 'settings' },
       { label: '出貨管理', href: '/admin/inventory/outbound', permission: 'settings' },
       { label: '平台訂購', href: '/admin/settings/subscription', permission: 'settings' },

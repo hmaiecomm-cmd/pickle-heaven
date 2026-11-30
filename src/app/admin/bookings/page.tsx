@@ -18,6 +18,7 @@ const TAB_CONFIG = [
   { label: '場地訂單', value: 'venue' },
   { label: '活動訂單', value: 'activity' },
   { label: '商品訂單', value: 'products' },
+  { label: '商品管理', value: 'product-management' },
   { label: '點數與票券', value: 'points' },
 ] as const
 
@@ -25,7 +26,7 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
   const ctx = await pagePermission('bookings')
   if (ctx === 'forbidden') return <Forbidden />
   const sp = await searchParams
-  const tab = sp.tab === 'activity' || sp.tab === 'products' || sp.tab === 'points' ? sp.tab : 'venue'
+  const tab = sp.tab === 'activity' || sp.tab === 'products' || sp.tab === 'product-management' || sp.tab === 'points' ? sp.tab : 'venue'
 
   if (tab === 'activity') {
     const filters = parseActivityFilters(sp)
