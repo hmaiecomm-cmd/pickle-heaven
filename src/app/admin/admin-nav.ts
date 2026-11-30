@@ -54,6 +54,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: '管理者設定', href: '/admin/settings/staff', permission: 'staff' },
       { label: '球館基本資料', href: '/admin/settings', permission: 'settings', exact: true },
       { label: '官網頁面管理', href: '/admin/home', permission: 'settings' },
+      { label: '商城商品上架', href: '/admin/products', permission: 'settings' },
       { label: '平台訂購', href: '/admin/settings/subscription', permission: 'settings' },
       { label: '金流與發票設定', href: '/admin/settings/payments', permission: 'settings' },
       { label: '後台操作紀錄', href: '/admin/audit', permission: 'audit' },
@@ -173,13 +174,15 @@ export const ALIAS_PATHS: Record<string, string> = {
   // 設備相關頁面歸到無人營運管理
   '/admin/settings/devices': '/admin/devices',
   '/admin/engineer_testmode': '/admin/devices',
+  // 商城商品相關重定向
+  '/admin/products': '/admin/settings',
+  '/admin/marketing/products': '/admin/products',
   // 舊活動相關頁面重定向到行銷
   '/admin/activities': '/admin/marketing',
   '/admin/sessions': '/admin/marketing',
   '/admin/registrations': '/admin/marketing',
   '/admin/events': '/admin/marketing',
   '/admin/marketing/vouchers': '/admin/marketing',
-  '/admin/marketing/products': '/admin/marketing',
   '/admin/marketing/campaigns': '/admin/marketing',
 }
 
