@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db'
 
 /**
  * GET /api/admin/product-orders
- * 取得全部商品訂單列表（後台）
+ * 取得商品訂單列表（後台）支援搜尋、篩選、分頁
  */
 export async function GET(request: NextRequest) {
   try {
@@ -14,26 +14,51 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url)
+    const q = searchParams.get('q') || ''
     const status = searchParams.get('status')
     const paymentStatus = searchParams.get('paymentStatus')
+    const shippingStatus = searchParams.get('shippingStatus')
+    const page = parseInt(searchParams.get('page') || '1', 10)
+    const pageSize = parseInt(searchParams.get('pageSize') || '20', 10)
 
     const where: any = {}
     if (status) where.status = status
     if (paymentStatus) where.paymentStatus = paymentStatus
+    if (shippingStatus) where.shippingStatus = shippingStatus
 
-    const orders = await prisma.productOrder.findMany({
-      where,
-      include: {
-        user: { select: { displayName: true, email: true } },
-        items: { include: { product: true } },
-        payments: true,
-        refunds: true,
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+    // 搜尋：訂單號、客人名稱、Email
+    if (q) {
+      where.OR = [
+        { code: { contains: q, mode: 'insensitive' } },
+        { user: { displayName: { contains: q, mode: 'insensitive' } } },
+        { user: { email: { contains: q, mode: 'insensitive' } } },
+        { recipientName: { contains: q, mode: 'insensitive' } },
+      ]
+    }
+
+    const [total, orders] = await Promise.all([
+      prisma.productOrder.count({ where }),
+      prisma.productOrder.findMany({
+        where,
+        include: {
+          user: { select: { id: true, displayName: true, email: true } },
+          items: { include: { product: { select: { id: true, name: true, sku: true } } } },
+          payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+          refunds: { orderBy: { createdAt: 'desc' }, take: 1 },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ])
+
+    return NextResponse.json({
+      data: orders,
+      total,
+      page,
+      pageSize,
+      pages: Math.ceil(total / pageSize),
     })
-
-    return NextResponse.json(orders)
   } catch (error) {
     console.error('[API] GET /admin/product-orders error:', error)
     return NextResponse.json({ error: '取得訂單失敗' }, { status: 500 })

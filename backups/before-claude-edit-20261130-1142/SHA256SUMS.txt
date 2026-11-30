@@ -1,0 +1,8 @@
+bb1fc1d62dd02a598315986b07e690d97cca6942483f2dccdc8cd2b32d66d844 *./git-status.txt
+2590343aa3d260aa5efefdc5cb6bbb73314dde7ba7495ac25f0e6e54de89abe4 *./SHA256SUMS.txt
+6176af2ab85a80557e8cc80ed509bc97194e20ed4fe9df680c144bd1fe1398ec *./src/app/admin/admin-nav.ts
+303b38b6a8e83b1b94237bb80d750a7240cb6e2c1400a3c9cc6c99c97c5070a0 *./src/app/admin/ambience/led/page.tsx
+ac6604c7646a6308e94efd6ec62639139fe7d4455da869fe8f6f69ee0af99c4e *./src/app/admin/ambience/lighting/page.tsx
+8741c8d6ef7e71b6364139dd6ef551e6d757c0839f08ed796a7554137154ed23 *./src/app/admin/ambience/page.tsx
+ddcebc7eb16b30d952fda22956ff1784834c48ec82fc93306a6ef032d6cf7588 *./src/app/globals.css
+b90ee9d38e08fc2d0ace5f60f67378c2de5cac356944e957c39e4399fd755d27 *./uncommitted.patch

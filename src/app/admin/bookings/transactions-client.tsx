@@ -346,9 +346,7 @@ export function TransactionsClient({
       )}
 
       {tab === 'products' && (
-        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-sm text-zinc-600">
-          商品訂單尚未開放：系統目前沒有商城與商品資料（商品、庫存、出貨）。開放前不會顯示任何商品訂單。
-        </div>
+        <ProductOrdersTab />
       )}
 
       {tab === 'points' && (
@@ -458,5 +456,182 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
     <button type="button" onClick={onClick} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-zinc-100" aria-label="關閉">
       <X className="h-5 w-5" aria-hidden />
     </button>
+  )
+}
+
+// 商品訂單列表組件
+function ProductOrdersTab() {
+  const [orders, setOrders] = React.useState<any[]>([])
+  const [loading, setLoading] = React.useState(false)
+  const [search, setSearch] = React.useState('')
+  const [status, setStatus] = React.useState('')
+  const [paymentStatus, setPaymentStatus] = React.useState('')
+  const [page, setPage] = React.useState(1)
+  const [total, setTotal] = React.useState(0)
+  const [selectedOrder, setSelectedOrder] = React.useState<string | null>(null)
+  const { toast } = useToast()
+
+  const loadOrders = React.useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams()
+      if (search) params.append('q', search)
+      if (status) params.append('status', status)
+      if (paymentStatus) params.append('paymentStatus', paymentStatus)
+      params.append('page', String(page))
+      params.append('pageSize', '20')
+
+      const res = await fetch(`/api/admin/product-orders?${params}`)
+      if (!res.ok) throw new Error('取得訂單失敗')
+      const result = await res.json()
+      setOrders(result.data)
+      setTotal(result.total)
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '取得訂單失敗', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }, [search, status, paymentStatus, page, toast])
+
+  React.useEffect(() => {
+    void loadOrders()
+  }, [loadOrders])
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-3 rounded-2xl border border-[#e3e8dc] bg-white p-4">
+        <div className="flex gap-2 flex-wrap">
+          <div className="relative min-w-0 flex-1 min-w-80">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
+            <input
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+              placeholder="搜尋訂單號、客人姓名、Email..."
+              className="h-10 w-full rounded-lg border border-[#d7dfcf] bg-white pl-9 pr-3 text-sm"
+            />
+          </div>
+          <select
+            value={status}
+            onChange={(e) => { setStatus(e.target.value); setPage(1) }}
+            className="h-10 rounded-lg border border-[#d7dfcf] bg-white px-3 text-sm"
+          >
+            <option value="">所有訂單狀態</option>
+            <option value="PENDING">待付款</option>
+            <option value="PAID">已付款</option>
+            <option value="PROCESSING">處理中</option>
+            <option value="SHIPPED">已出貨</option>
+            <option value="DELIVERED">已送達</option>
+            <option value="CANCELLED">已取消</option>
+          </select>
+          <select
+            value={paymentStatus}
+            onChange={(e) => { setPaymentStatus(e.target.value); setPage(1) }}
+            className="h-10 rounded-lg border border-[#d7dfcf] bg-white px-3 text-sm"
+          >
+            <option value="">所有付款狀態</option>
+            <option value="PENDING">待付款</option>
+            <option value="SUCCESS">已付款</option>
+            <option value="FAILED">付款失敗</option>
+            <option value="REFUNDED">已退款</option>
+          </select>
+        </div>
+      </div>
+
+      {orders.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-600">
+          {loading ? '載入中...' : '沒有符合條件的商品訂單'}
+        </div>
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-2xl border border-[#e3e8dc] bg-white">
+            <table className="w-full text-sm">
+              <thead className="border-b border-[#eef1e9] bg-[#fafcf7]">
+                <tr>
+                  <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">訂單編號</th>
+                  <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">客人</th>
+                  <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">商品</th>
+                  <th className="px-4 py-3 text-right font-semibold text-[#3d4a40]">金額</th>
+                  <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">訂單狀態</th>
+                  <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">付款</th>
+                  <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#eef1e9]">
+                {orders.map((order) => (
+                  <tr key={order.id} className="hover:bg-[#fafcf7]">
+                    <td className="px-4 py-3 font-mono font-semibold text-[#1f2a22]">{order.code}</td>
+                    <td className="px-4 py-3">
+                      <div className="text-[#1f2a22]">{order.user?.displayName}</div>
+                      <div className="text-xs text-muted">{order.user?.email}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      {order.items.map((item: any, i: number) => (
+                        <div key={i} className="text-xs">
+                          {item.product?.name} ×{item.quantity}
+                        </div>
+                      ))}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-[#1f2a22]">NT${order.total.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-center">
+                      <Pill tone={
+                        order.status === 'DELIVERED' ? 'green' :
+                        order.status === 'CANCELLED' ? 'gray' :
+                        order.status === 'SHIPPED' ? 'blue' : 'amber'
+                      }>
+                        {order.status === 'PENDING' ? '待付款' :
+                         order.status === 'PAID' ? '已付款' :
+                         order.status === 'PROCESSING' ? '處理中' :
+                         order.status === 'SHIPPED' ? '已出貨' :
+                         order.status === 'DELIVERED' ? '已送達' : '已取消'}
+                      </Pill>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <Pill tone={
+                        order.paymentStatus === 'SUCCESS' ? 'green' :
+                        order.paymentStatus === 'FAILED' ? 'red' :
+                        order.paymentStatus === 'REFUNDED' ? 'gray' : 'amber'
+                      }>
+                        {order.paymentStatus === 'PENDING' ? '待付' :
+                         order.paymentStatus === 'SUCCESS' ? '已付' :
+                         order.paymentStatus === 'FAILED' ? '失敗' : '已退'}
+                      </Pill>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        onClick={() => setSelectedOrder(order.id)}
+                        className="text-xs text-green-600 hover:underline font-medium"
+                      >
+                        檢視
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted">共 {total} 筆訂單</span>
+            <div className="flex gap-2">
+              <button
+                disabled={page <= 1 || loading}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                className="h-10 rounded-lg border border-[#d7dfcf] bg-white px-3 disabled:opacity-40"
+              >
+                上一頁
+              </button>
+              <span className="flex items-center px-3">第 {page} 頁</span>
+              <button
+                disabled={page * 20 >= total || loading}
+                onClick={() => setPage(p => p + 1)}
+                className="h-10 rounded-lg border border-[#d7dfcf] bg-white px-3 disabled:opacity-40"
+              >
+                下一頁
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
   )
 }

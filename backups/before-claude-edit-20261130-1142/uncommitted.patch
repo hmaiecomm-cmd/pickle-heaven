@@ -1,0 +1,187 @@
+diff --git a/src/app/admin/admin-nav.ts b/src/app/admin/admin-nav.ts
+index 5ee7fce..79ea53a 100644
+--- a/src/app/admin/admin-nav.ts
++++ b/src/app/admin/admin-nav.ts
+@@ -137,11 +137,10 @@ export const ADMIN_NAV: AdminNavGroup[] = [
+     label: 'AI 情境營造 Pro',
+     icon: 'devices',
+     section: 'pro',
+-    comingSoon: true,
+     items: [
+-      { label: '語音廣播與音樂暖場', href: '/admin/ambience?tab=voice', permission: 'device', comingSoon: true },
+-      { label: '場景與燈光模式', href: '/admin/ambience?tab=lighting', permission: 'device', comingSoon: true },
+-      { label: 'LED 智慧訊息看板', href: '/admin/ambience?tab=led', permission: 'device', comingSoon: true },
++      { label: '語音廣播與音樂暖場', href: '/admin/ambience?tab=voice', permission: 'device' },
++      { label: '場景與燈光模式', href: '/admin/ambience/lighting', permission: 'device' },
++      { label: 'LED 智慧訊息看板', href: '/admin/ambience/led', permission: 'device' },
+     ],
+   },
+ ]
+diff --git a/src/app/admin/ambience/page.tsx b/src/app/admin/ambience/page.tsx
+index a6430b6..143f63e 100644
+--- a/src/app/admin/ambience/page.tsx
++++ b/src/app/admin/ambience/page.tsx
+@@ -1,79 +1,39 @@
+-import type { Metadata } from 'next'
+-import { pagePermission } from '@/lib/admin-auth'
+-import { Forbidden, PageTitle } from '@/components/admin/page-bits'
+-
+-export const metadata: Metadata = { title: 'AI 情境營造' }
+-
+-const TAB_LABELS: Record<string, string> = {
+-  voice: '語音廣播與音樂暖場',
+-  lighting: '場景與燈光模式',
+-  led: 'LED 智慧訊息看板',
+-}
+-
+-const TAB_DESCRIPTIONS: Record<string, string> = {
+-  voice: '智慧播放系統、背景音樂設定、營業前後廣播公告',
+-  lighting: '預設場景配置、光線調度、營運時段燈光自動切換',
+-  led: '動態訊息管理、營業訊息播放、賽事結果即時顯示',
+-}
+-
+-export default async function AmbiencePage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+-  if ((await pagePermission('device')) === 'forbidden') return <Forbidden />
+-
+-  const params = await searchParams
+-  const tab = params.tab as string | undefined
+-  const tabLabel = tab ? TAB_LABELS[tab] : '功能'
+-
+-  return (
+-    <div className="space-y-6">
+-      <PageTitle title="AI 情境營造" desc="智慧場館氛圍管理與環境控制" />
+-
+-      <div className="rounded-lg border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-8">
+-        <div className="space-y-6">
+-          <div>
+-            <div className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-800 mb-3">
+-              <span className="inline-block h-2 w-2 rounded-full bg-amber-600"></span>
+-              建立中
+-            </div>
+-            <h2 className="text-lg font-semibold text-zinc-900">此功能目前正在建立中</h2>
+-            <p className="mt-2 text-sm text-zinc-600">
+-              {tab ? `「${tabLabel}」` : '「AI 情境營造」'}功能目前正在建立中，完成後將開放使用。
+-            </p>
+-          </div>
+-
+-          <div className="space-y-4">
+-            <h3 className="text-base font-semibold text-zinc-900">預計支援功能：</h3>
+-            <ul className="space-y-3">
+-              <li className="flex gap-3">
+-                <div className="mt-0.5 h-5 w-5 rounded-full bg-amber-400 text-center text-xs font-bold text-white leading-5">1</div>
+-                <div>
+-                  <div className="font-medium text-zinc-900">語音廣播與音樂暖場</div>
+-                  <p className="text-sm text-zinc-600">智慧播放系統、背景音樂設定、營業前後廣播公告</p>
+-                </div>
+-              </li>
+-              <li className="flex gap-3">
+-                <div className="mt-0.5 h-5 w-5 rounded-full bg-amber-400 text-center text-xs font-bold text-white leading-5">2</div>
+-                <div>
+-                  <div className="font-medium text-zinc-900">場景與燈光模式</div>
+-                  <p className="text-sm text-zinc-600">預設場景配置、光線調度、營運時段燈光自動切換</p>
+-                </div>
+-              </li>
+-              <li className="flex gap-3">
+-                <div className="mt-0.5 h-5 w-5 rounded-full bg-amber-400 text-center text-xs font-bold text-white leading-5">3</div>
+-                <div>
+-                  <div className="font-medium text-zinc-900">LED 智慧訊息看板</div>
+-                  <p className="text-sm text-zinc-600">動態訊息管理、營業訊息播放、賽事結果即時顯示</p>
+-                </div>
+-              </li>
+-            </ul>
+-          </div>
+-
+-          <div className="rounded bg-amber-100 p-3">
+-            <p className="text-sm text-amber-900">
+-              💡 這些功能將幫助您的場館提升營運效率和客戶體驗，透過智慧化的環境管理，打造獨特的場館氛圍。
+-            </p>
+-          </div>
+-        </div>
+-      </div>
+-    </div>
+-  )
++'use client'
++import { useEffect, useRef, useState } from 'react'
++import { useCallback } from 'react'
++
++type Sample = { title: string; tag: string; duration: string; text: string; kind: 'voice' | 'music' }
++type Group = { key: string; icon: string; title: string; desc: string; samples: Sample[] }
++
++const voice = (title: string, tag: string, duration: string, text: string): Sample => ({ title, tag, duration, text, kind: 'voice' })
++const music = (title: string, tag: string, duration: string, text: string): Sample => ({ title, tag, duration, text, kind: 'music' })
++const groups: Group[] = [
++  { key: 'welcome', icon: '✦', title: '預約到場歡迎', desc: '客人抵達、掃碼入場或預約開始時播放', samples: [
++    voice('親切迎賓', '標準', '00:18', '您好，歡迎來到顧好智慧場館。您的預約已準備就緒，祝您今天運動愉快！'), voice('活力開場', '活力', '00:15', '嗨，歡迎入場！今天的好狀態，從現在開始。祝您有一段精彩又盡興的時光！'), voice('VIP 專屬', '尊榮', '00:21', '親愛的貴賓，歡迎蒞臨。專屬場地已為您備妥，讓我們為您開啟一段舒適的專屬體驗。'), voice('自然問候', '真人感', '00:19', '嗨，歡迎你來。場地已經準備好了，請慢慢享受今天的運動時光。'), voice('家庭友善', '親子', '00:17', '歡迎來到顧好，祝你和家人今天玩得開心、運動愉快。'), voice('晚間迎賓', '夜間', '00:20', '晚上好，歡迎入場。燈光與場地都已為你準備完成，祝你有個舒服的夜晚。'),
++  ] },
++  { key: 'party', icon: '◈', title: '活動派對電音', desc: '賽事、派對、品牌活動的高能量背景音樂', samples: [
++    music('Neon Pulse', 'EDM', '03:42', '重拍四四拍｜128 BPM｜合成器主旋律｜適合開場與高潮段落'), music('Courtside Rush', 'Future bass', '04:08', '低頻推進｜140 BPM｜明亮銅管採樣｜適合團體活動與頒獎'), music('Golden Hour Mix', 'House', '05:12', '溫暖律動｜118 BPM｜輕盈人聲切片｜適合傍晚派對與社交'), music('Purple Spark', 'Electro', '03:36', '閃耀合成器｜124 BPM｜適合品牌活動與燈光秀'), music('Jump Together', 'Dance pop', '04:20', '明亮鼓組｜126 BPM｜適合群體互動與賽事中場'), music('Final Whistle', 'Stadium', '02:58', '大型場館鼓點｜132 BPM｜適合決賽、頒獎與壓軸'),
++  ] },
++  { key: 'warmup', icon: '∿', title: '進場暖場音樂', desc: '營業前、活動前與入場等待時的背景氛圍', samples: [
++    music('晨光流動', 'Lo-fi', '08:00', '柔和鼓刷｜92 BPM｜木質鋼琴與環境聲｜營造放鬆、清爽的早晨感'), music('Clean Focus', 'Ambient', '06:24', '空間 Pad｜無鼓點｜極簡鋼琴｜適合專注、安靜且有質感的進場時段'), music('Good Energy', 'Pop', '07:18', '明亮吉他｜104 BPM｜輕快節奏｜適合週末與團體預約進場'), music('Soft Arrival', 'Chill', '09:10', '柔和電子琴｜88 BPM｜適合開館與早鳥時段'), music('Open Doors', 'Acoustic', '06:42', '木吉他與輕打擊｜96 BPM｜自然親切的入口氛圍'), music('Cloud Room', 'Downtempo', '10:00', '低飽和合成器｜82 BPM｜適合等待與休息區'),
++  ] },
++  { key: 'hourly', icon: '◷', title: '整點提醒', desc: '整點、活動節點或場地輪替時的短語音提示', samples: [voice('柔和提示', '語音', '00:10', '整點提醒：目前為場地使用時段，請留意您的預約時間與場地安排。'), voice('節奏提示', '語音＋音效', '00:12', '時間提示：距離下一個場次還有十分鐘，請提早整理裝備，謝謝您的配合。'), voice('活動主持感', '語音', '00:14', '各位來賓請注意，下一場活動即將開始，請依現場工作人員指引前往指定區域。'), voice('溫柔轉場', '真人感', '00:11', '提醒你，下一個時段即將開始，請預留一點時間整理與移動。'), voice('整點問候', '品牌', '00:09', '顧好整點問候，願你在這裡度過充滿能量的一小時。'), voice('十分鐘提醒', '清楚', '00:13', '溫馨提醒，距離目前場次結束還有十分鐘，謝謝你的配合。') ] },
++  { key: 'closing', icon: '☾', title: '關場通知', desc: '營業結束前、最後場次結束與閉館時播放', samples: [voice('溫柔收尾', '標準', '00:17', '親愛的顧客，場館即將結束營業，請確認隨身物品並於十分鐘內離場。謝謝您的光臨。'), voice('清楚明確', '公告', '00:13', '閉館提醒：今日營業時間即將結束，請立即停止使用場地並至櫃台完成離場。'), voice('品牌式道別', '品牌', '00:20', '今天辛苦了，謝謝您把美好時光留在顧好。場館即將關閉，期待下次與您再見。'), voice('晚安道別', '真人感', '00:18', '謝謝你今天來到顧好，場館準備休息了，祝你回程平安，我們下次見。'), voice('最後場次', '清楚', '00:15', '最後場次提醒，請完成收拾並依照工作人員指引離場，謝謝。'), voice('快速閉館', '緊急', '00:11', '重要提醒，場館即將關閉，請立即攜帶個人物品前往出口。') ] },
++  { key: 'anomaly', icon: '!', title: '異常佔場語音', desc: '超時未離場、未預約使用或設備異常時提醒', samples: [voice('友善提醒', '第一次提醒', '00:16', '溫馨提醒：系統偵測到目前場地使用時間已結束，請協助於五分鐘內完成離場，謝謝。'), voice('明確通知', '第二次提醒', '00:14', '場地使用提醒：此場地目前沒有有效預約，請立即停止使用並聯繫服務櫃台。'), voice('管理員介入', '升級處理', '00:18', '重要通知：場地使用狀態異常，工作人員將前往現場協助處理，請保持通道暢通。'), voice('柔和超時', '真人感', '00:17', '不好意思提醒一下，目前預約時間已經結束，麻煩你協助完成離場，謝謝。'), voice('無預約使用', '清楚', '00:15', '目前沒有找到這個場地的有效預約，請先聯繫櫃台確認，謝謝。'), voice('設備異常', '安全', '00:16', '設備狀態需要確認，請先停止使用並通知現場工作人員，我們會立即協助你。') ] },
++]
++
++export default function AmbiencePage() {
++  const [theme, setTheme] = useState<'aurora' | 'studio' | 'arena'>('aurora')
++  const [active, setActive] = useState('welcome')
++  const [playing, setPlaying] = useState('')
++  const [selected, setSelected] = useState('親切迎賓')
++  const timer = useRef<number | null>(null)
++  const audio = useRef<AudioContext | null>(null)
++  const group = groups.find((g) => g.key === active) ?? groups[0]
++  const stop = useCallback(() => { if (timer.current) window.clearTimeout(timer.current); timer.current = null; audio.current?.close(); audio.current = null; window.speechSynthesis?.cancel(); setPlaying('') }, [])
++  useEffect(() => () => stop(), [stop])
++  const playMusic = (sample: Sample) => { stop(); setPlaying(sample.title); const ctx = new AudioContext(); audio.current = ctx; const gain = ctx.createGain(); gain.gain.value = .08; gain.connect(ctx.destination); const notes = [220, 277, 330, 440, 330, 277]; let i = 0; const tick = () => { const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = notes[i++ % notes.length]; osc.connect(gain); osc.start(); osc.stop(ctx.currentTime + .28); if (i < 18) timer.current = window.setTimeout(tick, 320); else timer.current = window.setTimeout(stop, 500) }; tick() }
++  const preview = (sample: Sample) => { if (playing === sample.title) return stop(); if (sample.kind === 'music') return playMusic(sample); stop(); setPlaying(sample.title); const voices = window.speechSynthesis.getVoices(); const zh = voices.find((v) => /zh[-_]TW|Chinese|Taiwan/i.test(v.lang + ' ' + v.name)) || voices.find((v) => /^zh/i.test(v.lang)); const utterance = new SpeechSynthesisUtterance(sample.text); utterance.lang = 'zh-TW'; if (zh) utterance.voice = zh; utterance.rate = .86; utterance.pitch = 1.04; utterance.volume = .92; utterance.onend = () => setPlaying(''); window.speechSynthesis.speak(utterance) }
++
++  return <main className={`ambience-shell theme-${theme}`}><div className="ambience-topbar"><div className="brand-mark"><span>◒</span><div><b>顧好</b><small>智慧場館控制台</small></div></div><div className="top-actions"><span className="status-dot" /> 音訊系統已連線 <div className="avatar">H</div></div></div><section className="hero"><div className="eyebrow">AI 情境營造　/　VOICE & AMBIENCE</div><h1>語音廣播<span>與</span>音樂暖場</h1><p>讓每一次入場、活動與離場，都有自然、溫柔、恰到好處的聲音體驗。</p><div className="hero-actions"><button className="primary-btn" onClick={() => document.getElementById('sample-library')?.scrollIntoView({ behavior: 'smooth' })}>開始挑選范本　↘</button><button className="ghost-btn">查看播放規則　→</button></div><div className="hero-metrics"><div><b>06</b><span>廣播情境</span></div><div><b>36</b><span>可用范本</span></div><div><b>24/7</b><span>自動觸發</span></div></div></section><section className="theme-picker"><div><div className="section-kicker">01　先選擇介面風格</div><h2>三種控制台樣式</h2></div><div className="theme-cards">{[['aurora','極光控制台','深色科技感，適合營運中控台'],['studio','暖白錄音室','溫暖留白，適合品牌與門市'],['arena','賽事能量場','高對比高能量，適合活動場館']].map((t) => <button key={t[0]} className={`theme-card ${theme === t[0] ? 'chosen' : ''}`} onClick={() => setTheme(t[0] as typeof theme)}><span className={`theme-preview ${t[0]}`}><i /><i /><i /></span><span><b>{t[1]}</b><small>{t[2]}</small></span>{theme === t[0] && <em>✓</em>}</button>)}</div></section><section className="library" id="sample-library"><div className="library-head"><div><div className="section-kicker">02　范本資料庫</div><h2>選一段，先試聽看看</h2><p>{group.desc}。語音採柔和真人感設定，音樂可直接播放節奏預覽。</p></div><div className="license-note">♫　商業公播權：待確認　<span>查看整合說明 →</span></div></div><div className="category-tabs">{groups.map((g) => <button className={active === g.key ? 'active' : ''} key={g.key} onClick={() => setActive(g.key)}><span>{g.icon}</span>{g.title}</button>)}</div><div className="sample-grid">{group.samples.map((sample, i) => <article className={`sample-card ${selected === sample.title ? 'selected' : ''}`} key={sample.title}><div className="sample-top"><span className="sample-icon">{group.icon}</span><span className="sample-index">0{i + 1}</span></div><div className="sample-title"><h3>{sample.title}</h3><span>{sample.tag}</span></div><p>{sample.text}</p><div className="sample-footer"><button className="play-btn" onClick={() => preview(sample)}>{playing === sample.title ? '❚❚ 停止' : sample.kind === 'music' ? '▶ 播放音樂' : '◉ 試聽語音'}</button><span>{sample.duration}</span><button className="choose-btn" onClick={() => setSelected(sample.title)}>{selected === sample.title ? '已選用 ✓' : '選用'}</button></div></article>)}</div></section><section className="automation"><div><div className="section-kicker">03　播放邏輯</div><h2>依時間、預約與事件觸發</h2><p>把聲音范本接到場館日常，讓系統自動在對的時機播放。</p></div><div className="flow"><div>◷<b>時間</b><small>整點、開關場</small></div><div>▣<b>預約</b><small>到場、開始、結束</small></div><div>!<b>事件</b><small>異常、設備、活動</small></div><div className="flow-result">♫<b>自動播放</b><small>喇叭與播放器</small></div></div></section><footer className="ambience-footer"><span>顧好智慧場館　·　聲音體驗設定</span><button className="save-btn">儲存目前選擇　→</button></footer></main>
+ }
+diff --git a/src/app/globals.css b/src/app/globals.css
+index bf23619..6d651a3 100644
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -2,6 +2,8 @@
+ @tailwind components;
+ @tailwind utilities;
+ 
++.ambience-shell{min-height:100vh;padding:0 5vw 56px;background:#080b12;color:#f8fafc;font-family:var(--font-sans),Inter,sans-serif}.ambience-topbar{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #202634}.brand-mark,.top-actions,.hero-actions,.hero-metrics,.theme-cards,.library-head,.sample-footer,.flow,.ambience-footer{display:flex;align-items:center}.brand-mark{gap:10px}.brand-mark>span{font-size:30px;color:#67e8f9}.brand-mark b{display:block;font-size:18px;letter-spacing:.08em}.brand-mark small{display:block;color:#7f8ba3;font-size:10px;letter-spacing:.12em}.top-actions{gap:16px;color:#94a3b8;font-size:12px}.status-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 14px #4ade80}.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#dbeafe;color:#172554;font-weight:700}.hero{padding:86px 0 74px}.eyebrow,.section-kicker{color:#67e8f9;letter-spacing:.18em;font-size:11px;font-weight:700}.hero h1{font-size:clamp(42px,7vw,88px);line-height:1.02;letter-spacing:-.06em;margin:20px 0 18px}.hero h1 span{color:#64748b;font-weight:300}.hero p{color:#a5b4c9;max-width:500px;font-size:17px}.hero-actions{gap:14px;margin-top:32px}.primary-btn,.save-btn{background:#67e8f9;color:#082f49;border:0;border-radius:999px;padding:13px 20px;font-weight:800}.ghost-btn{background:transparent;border:0;color:#cbd5e1}.hero-metrics{gap:46px;margin-top:58px}.hero-metrics b{font-size:30px;margin-right:9px}.hero-metrics span{color:#64748b;font-size:11px}.theme-picker,.library,.automation{padding:52px 0;border-top:1px solid #202634}.theme-picker h2,.library h2,.automation h2{font-size:28px;margin:10px 0}.theme-cards{gap:14px;margin-top:26px;flex-wrap:wrap}.theme-card{position:relative;text-align:left;border:1px solid #263044;border-radius:16px;background:#0e1420;color:#e2e8f0;padding:10px;display:flex;gap:12px;align-items:center;min-width:240px}.theme-card.chosen{border-color:#67e8f9;box-shadow:0 0 0 1px #67e8f9}.theme-card b,.theme-card small{display:block}.theme-card small{color:#7f8ba3;font-size:11px;margin-top:4px}.theme-card em{margin-left:auto;color:#67e8f9}.theme-preview{width:65px;height:44px;border-radius:9px;display:flex;gap:4px;align-items:end;padding:7px}.theme-preview i{display:block;width:12px;border-radius:3px 3px 0 0;background:#67e8f9}.theme-preview i:nth-child(1){height:16px}.theme-preview i:nth-child(2){height:26px}.theme-preview i:nth-child(3){height:11px}.theme-preview.studio{background:#f2e9db}.theme-preview.studio i{background:#c07b50}.theme-preview.arena{background:linear-gradient(135deg,#ff6b35,#7427c7)}.theme-preview.arena i{background:#fff}.library-head{justify-content:space-between;gap:20px}.library-head p,.automation p{color:#94a3b8}.license-note{border:1px solid #4b3b18;background:#241b0b;color:#fbbf24;border-radius:10px;padding:12px;font-size:12px}.license-note span{color:#fde68a;margin-left:12px}.category-tabs{display:flex;gap:8px;overflow:auto;margin:28px 0}.category-tabs button{white-space:nowrap;border:1px solid #263044;background:#0e1420;color:#94a3b8;border-radius:999px;padding:10px 14px}.category-tabs button span{margin-right:8px}.category-tabs .active{background:#123443;border-color:#67e8f9;color:#cffafe}.sample-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.sample-card{background:#0e1420;border:1px solid #263044;border-radius:18px;padding:20px;min-height:236px}.sample-card.selected{border-color:#67e8f9}.sample-top{display:flex;justify-content:space-between}.sample-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#123443;color:#67e8f9;font-size:21px}.sample-index{color:#475569;font-size:12px}.sample-title{display:flex;align-items:center;gap:9px;margin-top:22px}.sample-title h3{margin:0;font-size:20px}.sample-title span{font-size:10px;color:#67e8f9;border:1px solid #23606b;border-radius:99px;padding:4px 7px}.sample-card p{color:#94a3b8;font-size:13px;line-height:1.7;min-height:50px}.sample-footer{gap:10px;margin-top:20px}.sample-footer>span{color:#64748b;font-size:12px}.play-btn{border:0;background:#1d4e5b;color:#cffafe;border-radius:8px;padding:8px 12px}.choose-btn{margin-left:auto;background:transparent;border:0;color:#94a3b8;font-size:12px}.selected .choose-btn{color:#67e8f9}.automation{display:grid;grid-template-columns:1fr 1.5fr;gap:40px}.flow{justify-content:space-between;gap:12px}.flow>div{display:flex;flex-direction:column;gap:4px;color:#67e8f9;font-size:22px}.flow b{font-size:13px;color:#e2e8f0}.flow small{font-size:10px;color:#64748b}.flow-result{border:1px solid #67e8f9;border-radius:12px;padding:12px}.ambience-footer{justify-content:space-between;color:#64748b;font-size:12px;padding-top:26px}@media(max-width:900px){.sample-grid,.automation{grid-template-columns:1fr}.flow{flex-wrap:wrap}.library-head{align-items:flex-start;flex-direction:column}}@media(max-width:600px){.ambience-shell{padding:0 20px 40px}.hero{padding:55px 0}.top-actions{font-size:0}.hero-metrics{gap:18px}.hero-metrics b{display:block}.theme-card{min-width:100%}}
++
+ @layer base {
+   :root {
+     /* 字體：優先使用系統內建的繁體中文字型，不依賴外部字型檔 */
+@@ -188,3 +190,32 @@
+     display: none;
+   }
+ }
++ .ambience-shell.theme-studio{background:#f7f3ec;color:#332b25}.ambience-shell.theme-studio .ambience-topbar,.ambience-shell.theme-studio .theme-picker,.ambience-shell.theme-studio .library,.ambience-shell.theme-studio .automation{border-color:#ded3c5}.ambience-shell.theme-studio .sample-card,.ambience-shell.theme-studio .theme-card,.ambience-shell.theme-studio .category-tabs button{background:#fffaf3;border-color:#ded3c5;color:#4b3b30}.ambience-shell.theme-arena{background:#160b25;background-image:radial-gradient(circle at 80% 10%,#5b1f68 0,transparent 35%)}.ambience-shell.theme-arena .sample-card,.ambience-shell.theme-arena .theme-card,.ambience-shell.theme-arena .category-tabs button{background:#251036;border-color:#713d86}.ambience-shell.theme-arena .primary-btn{background:#ff9f43;color:#32130a}.ambience-shell.theme-arena .eyebrow,.ambience-shell.theme-arena .section-kicker{color:#ffb86b}
++ .scene-page{min-height:100vh;padding:42px 5vw 60px;background:#080b12;color:#f8fafc}.scene-page.scene-studio{background:#f7f3ec;color:#332b25}.scene-page.scene-arena{background:#170b25;color:#fff}.scene-header,.section-row,.scene-footer{display:flex;justify-content:space-between;align-items:flex-start;gap:28px}.scene-kicker,.scene-label{color:#67e8f9;letter-spacing:.16em;font-size:11px;font-weight:700}.scene-header h1{font-size:clamp(38px,6vw,72px);margin:16px 0 10px;letter-spacing:-.06em}.scene-header p,.scene-library p,.link-preview p{color:#94a3b8}.scene-toggle{border:1px solid #334155;background:#111827;color:#cbd5e1;border-radius:999px;padding:12px 17px}.scene-toggle i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#64748b;margin-right:8px}.scene-toggle.on i{background:#4ade80;box-shadow:0 0 12px #4ade80}.version-section,.scene-library,.link-preview{border-top:1px solid #263044;margin-top:54px;padding-top:35px}.scene-page h2{font-size:28px;margin:9px 0 24px}.version-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.version-card{display:flex;align-items:center;gap:14px;text-align:left;padding:12px;border:1px solid #263044;border-radius:16px;background:#0e1420;color:#e2e8f0;position:relative}.version-card.active{border-color:#67e8f9;box-shadow:0 0 0 1px #67e8f9}.version-card strong,.version-card small,.scene-card strong,.scene-card small{display:block}.version-card small,.scene-card small{color:#94a3b8;margin-top:4px;font-size:12px}.version-card em{margin-left:auto;color:#67e8f9}.version-art{width:70px;height:47px;border-radius:9px;display:flex;align-items:end;gap:5px;padding:7px}.art-aurora{background:#102d3b}.art-studio{background:#ead8c7}.art-arena{background:linear-gradient(135deg,#7729a3,#f25b36)}.version-art b{width:13px;border-radius:3px 3px 0 0;background:#67e8f9}.version-art b:nth-child(1){height:15px}.version-art b:nth-child(2){height:28px}.version-art b:nth-child(3){height:20px}.art-studio b{background:#ad7452}.art-arena b{background:#fff}.scene-count{color:#67e8f9;font-size:12px}.scene-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.scene-card{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #263044;background:#0e1420;color:#e2e8f0;border-radius:16px;padding:12px;min-height:130px}.scene-card.selected{border-color:#67e8f9}.scene-thumb{width:82px;height:100px;border-radius:11px;display:flex;flex-direction:column;justify-content:end;gap:5px;padding:10px;overflow:hidden;background:linear-gradient(160deg,#dbeafe,#172554)}.scene-thumb i{height:9px;border-radius:99px;background:#67e8f9;opacity:.8}.thumb-1{background:linear-gradient(160deg,#312e81,#0f172a)}.thumb-1 i{background:#a78bfa}.thumb-2{background:linear-gradient(160deg,#86198f,#f97316)}.thumb-2 i{background:#fde047}.thumb-3{background:linear-gradient(160deg,#701a75,#111827)}.thumb-3 i{background:#fb7185}.thumb-4{background:linear-gradient(160deg,#fef3c7,#92400e)}.thumb-4 i{background:#fbbf24}.thumb-5{background:linear-gradient(160deg,#fb923c,#431407)}.thumb-5 i{background:#fed7aa}.scene-card-copy{flex:1}.scene-card em{color:#67e8f9;font-size:11px;font-style:normal}.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:13px}.chips b{font-size:10px;color:#94a3b8;font-weight:500;border:1px solid #334155;border-radius:99px;padding:4px 6px}.module-flow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0e1420;border:1px solid #263044;border-radius:18px;padding:22px}.module-flow>div{display:flex;flex-direction:column;gap:5px}.module-flow b{font-size:22px;color:#67e8f9}.module-flow strong{font-size:13px}.module-flow small{font-size:10px;color:#94a3b8}.module-flow>i{color:#64748b;font-style:normal;font-size:22px}.sync-result{border:1px solid #67e8f9;border-radius:12px;padding:10px 14px}.link-preview h2 span{color:#64748b;font-weight:400}.scene-footer{border-top:1px solid #263044;margin-top:36px;padding-top:22px;color:#94a3b8;align-items:center}.scene-save{border:0;border-radius:999px;padding:12px 18px;background:#67e8f9;color:#082f49;font-weight:800}@media(max-width:900px){.version-grid,.scene-grid{grid-template-columns:1fr 1fr}.module-flow{flex-wrap:wrap}}@media(max-width:600px){.scene-header,.section-row,.scene-footer{flex-direction:column}.version-grid,.scene-grid{grid-template-columns:1fr}.module-flow{align-items:flex-start}.scene-card{min-height:110px}}
++ .led-page{min-height:100vh;padding:42px 5vw 60px;background:#090d16;color:#f8fafc}.led-header,.led-footer{display:flex;justify-content:space-between;align-items:flex-start;gap:28px}.led-header h1{font-size:clamp(38px,6vw,72px);line-height:1;margin:16px 0}.led-header p,.template-panel>p,.led-integration p{color:#94a3b8}.led-status{border:1px solid #6b4e1f;background:#241b0b;color:#fbbf24;border-radius:999px;padding:11px 15px;font-size:12px}.led-status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fbbf24;margin-right:8px}.led-tabs,.led-workspace,.led-fields,.led-integration{border-top:1px solid #263044;margin-top:50px;padding-top:32px}.led-tab-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.led-tab-row button{display:flex;align-items:center;gap:11px;text-align:left;border:1px solid #263044;background:#0e1420;color:#cbd5e1;border-radius:15px;padding:15px}.led-tab-row button.active{border-color:#67e8f9;background:#123443;box-shadow:0 0 0 1px #67e8f9}.led-tab-row span{font-size:22px;color:#67e8f9}.led-tab-row b,.led-tab-row small{display:block}.led-tab-row small{color:#94a3b8;font-size:11px;margin-top:4px}.led-workspace{display:grid;grid-template-columns:.9fr 1.1fr;gap:40px}.template-panel h2,.preview-panel h2,.led-fields h2,.led-integration h2{font-size:27px;margin:10px 0}.template-list{display:grid;gap:10px;margin-top:24px}.template-list button{display:flex;align-items:center;gap:14px;border:1px solid #263044;background:#0e1420;color:#e2e8f0;border-radius:13px;padding:14px;text-align:left}.template-list button.selected{border-color:#67e8f9}.template-list button>span{color:#64748b}.template-list b,.template-list small{display:block}.template-list small{color:#94a3b8;margin-top:5px}.template-list em{margin-left:auto;color:#67e8f9;font-style:normal}.preview-panel{border-left:1px solid #263044;padding-left:35px}.led-device{margin-top:22px;padding:18px 18px 0;background:#1f2937;border:1px solid #475569;border-radius:16px;box-shadow:0 20px 50px #0006}.led-top{display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:10px;letter-spacing:.15em}.led-top i{width:7px;height:7px;border-radius:50%;background:#475569;margin-left:auto}.led-top i+i{margin-left:0}.led-screen{height:145px;margin-top:17px;border:8px solid #111827;border-radius:6px;background:#020617;color:#67e8f9;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:13px;overflow:hidden;text-align:center}.led-screen strong{font-size:clamp(22px,3vw,40px);line-height:1.2;text-shadow:0 0 18px #22d3ee}.led-screen small{color:#a5f3fc;font-size:11px}.effect-scroll strong{animation:led-scroll 5s linear infinite}.effect-fade strong{animation:led-fade 2.8s ease-in-out infinite}.led-base{height:10px;background:#475569;margin:18px -18px 0;border-radius:0 0 15px 15px}.preview-controls{display:flex;gap:12px;margin-top:18px}.preview-controls label{color:#94a3b8;font-size:11px;display:grid;gap:6px}.preview-controls select{background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:7px;padding:7px}.variable-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:17px}.variable-row code{color:#67e8f9;background:#123443;border:1px solid #24606b;border-radius:6px;padding:7px}.variable-row span{font-size:12px;color:#94a3b8;margin-right:14px}.led-integration{display:flex;justify-content:space-between;gap:30px}.integration-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;min-width:50%}.integration-grid div{border:1px solid #263044;background:#0e1420;border-radius:12px;padding:15px}.integration-grid b,.integration-grid span{display:block}.integration-grid span{color:#94a3b8;font-size:12px;margin-top:10px}.integration-grid .pending{color:#fbbf24}.led-footer{border-top:1px solid #263044;margin-top:35px;padding-top:22px;color:#94a3b8;align-items:center}.led-footer b{color:#67e8f9}.scene-save{border:0;border-radius:999px;padding:12px 18px;background:#67e8f9;color:#082f49;font-weight:800}@keyframes led-scroll{0%{transform:translateX(55%)}100%{transform:translateX(-55%)}}@keyframes led-fade{0%,100%{opacity:.35}50%{opacity:1}}@media(max-width:850px){.led-workspace,.led-integration{grid-template-columns:1fr;display:grid}.preview-panel{border-left:0;border-top:1px solid #263044;padding:25px 0 0}.integration-grid{min-width:0}.led-tab-row{grid-template-columns:1fr}}@media(max-width:600px){.led-header,.led-footer{flex-direction:column}.preview-controls{flex-direction:column}}
++ .custom-led{display:grid;gap:6px;margin-top:22px;border-top:1px solid #263044;padding-top:18px}.custom-led b{font-size:14px}.custom-led small{color:#94a3b8;font-size:11px}.custom-led textarea{min-height:90px;resize:vertical;background:#0e1420;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:12px;font:inherit}.custom-led textarea:focus{outline:1px solid #67e8f9;border-color:#67e8f9}.custom-led>span{text-align:right;color:#64748b;font-size:10px}
++/* Responsive layout tuning for voice, scene and LED control pages */
++@media (max-width: 1024px){
++  .ambience-shell,.scene-page,.led-page{padding-left:24px;padding-right:24px}
++  .hero{padding-top:64px}.sample-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
++  .automation{grid-template-columns:1fr}.flow{margin-top:20px}
++  .scene-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.module-flow{flex-wrap:wrap}
++  .led-workspace{grid-template-columns:1fr}.preview-panel{border-left:0;border-top:1px solid #263044;padding:28px 0 0;margin-top:8px}
++}
++@media (max-width: 720px){
++  .ambience-shell,.scene-page,.led-page{padding:0 16px 40px}
++  .ambience-topbar{height:auto;min-height:68px}.top-actions{gap:8px}.brand-mark small{display:none}
++  .hero{padding:48px 0 52px}.hero h1{font-size:clamp(38px,12vw,60px)}.hero p{font-size:15px}.hero-actions{align-items:stretch;flex-direction:column}.primary-btn,.ghost-btn{min-height:46px}.hero-metrics{justify-content:space-between;gap:10px;margin-top:40px}.hero-metrics b{font-size:24px}.hero-metrics span{font-size:10px}
++  .theme-picker,.library,.automation,.version-section,.scene-library,.link-preview,.led-tabs,.led-workspace,.led-fields,.led-integration{padding-top:28px;margin-top:34px}
++  .theme-cards,.version-grid{display:grid;grid-template-columns:1fr}.theme-card,.version-card{min-width:0;min-height:68px}
++  .library-head,.scene-header,.section-row,.led-header,.led-footer,.scene-footer{align-items:stretch;flex-direction:column}.license-note{width:100%}
++  .category-tabs,.led-tab-row{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px}.category-tabs button,.led-tab-row button{flex:0 0 auto;scroll-snap-align:start;min-height:44px}.led-tab-row button{min-width:190px}
++  .sample-grid,.scene-grid{grid-template-columns:1fr}.sample-card{min-height:0}.sample-card p{min-height:0}.sample-footer{flex-wrap:wrap}.choose-btn{min-height:38px}
++  .flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.flow-result{padding:10px}.ambience-footer{align-items:stretch;flex-direction:column;gap:14px}.save-btn,.scene-save{min-height:46px}
++  .scene-header h1,.led-header h1{font-size:clamp(38px,12vw,58px)}.scene-toggle,.led-status{align-self:flex-start}.scene-card{min-height:120px}.module-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.module-flow>i{display:none}.sync-result{grid-column:1/-1}
++  .preview-controls{flex-direction:column}.preview-controls label,.preview-controls select{width:100%}.preview-controls select{min-height:42px}.led-screen{height:150px;padding:12px}.led-screen strong{font-size:clamp(18px,6vw,30px)}.led-device{padding:14px 12px 0}.led-base{margin-left:-12px;margin-right:-12px}
++  .integration-grid{grid-template-columns:1fr}.variable-row{align-items:flex-start;gap:7px}.variable-row span{margin-right:5px}
++}
++@media (max-width: 420px){
++  .ambience-topbar{flex-wrap:wrap;padding:12px 0}.top-actions{width:100%;justify-content:flex-end}.hero-metrics{display:grid;grid-template-columns:repeat(3,1fr)}.hero-metrics div{text-align:center}.sample-title{align-items:flex-start;flex-direction:column;gap:5px}.sample-footer{gap:7px}.play-btn{flex:1}.scene-thumb{width:68px;height:86px}.scene-card{gap:8px;padding:9px}.chips{display:none}.led-tab-row button{min-width:170px}
++}
