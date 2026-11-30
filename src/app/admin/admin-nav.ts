@@ -137,11 +137,10 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: 'AI 情境營造 Pro',
     icon: 'devices',
     section: 'pro',
-    comingSoon: true,
     items: [
-      { label: '語音廣播與音樂暖場', href: '/admin/ambience?tab=voice', permission: 'device', comingSoon: true },
-      { label: '場景與燈光模式', href: '/admin/ambience?tab=lighting', permission: 'device', comingSoon: true },
-      { label: 'LED 智慧訊息看板', href: '/admin/ambience?tab=led', permission: 'device', comingSoon: true },
+      { label: '語音廣播與音樂暖場', href: '/admin/ambience?tab=voice', permission: 'device' },
+      { label: '場景與燈光模式', href: '/admin/ambience/lighting', permission: 'device' },
+      { label: 'LED 智慧訊息看板', href: '/admin/ambience/led', permission: 'device' },
     ],
   },
 ]
