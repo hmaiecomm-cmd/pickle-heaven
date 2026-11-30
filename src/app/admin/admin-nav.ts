@@ -173,9 +173,6 @@ export const ALIAS_PATHS: Record<string, string> = {
   '/admin/members/history': '/admin/members',
   // 移除的系統設定頁面重定向到球館基本資料
   '/admin/settings/topup': '/admin/settings',
-  // 設備相關頁面歸到無人營運管理
-  '/admin/settings/devices': '/admin/devices',
-  '/admin/engineer_testmode': '/admin/devices',
   // 商城商品相關重定向
   '/admin/products': '/admin/settings',
   '/admin/marketing/products': '/admin/products',
