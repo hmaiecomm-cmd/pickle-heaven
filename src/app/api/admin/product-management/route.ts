@@ -13,10 +13,20 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '無權限' }, { status: 403 })
     }
 
-    const products = await prisma.product.findMany({
-      include: { inventory: true },
-      orderBy: { createdAt: 'desc' },
-    })
+    const { searchParams } = new URL(request.url)
+    const page = parseInt(searchParams.get('page') || '1')
+    const pageSize = parseInt(searchParams.get('pageSize') || '20')
+    const skip = (page - 1) * pageSize
+
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        include: { inventory: true },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+      }),
+      prisma.product.count(),
+    ])
 
     const formatted = products.map((p) => ({
       id: p.id,
@@ -33,7 +43,13 @@ export async function GET(request: NextRequest) {
       updatedAt: p.updatedAt.toISOString(),
     }))
 
-    return NextResponse.json(formatted)
+    return NextResponse.json({
+      data: formatted,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    })
   } catch (error) {
     console.error('[API] GET /admin/product-management error:', error)
     return NextResponse.json({ error: '取得商品失敗' }, { status: 500 })

@@ -475,15 +475,23 @@ function ProductManagementTab() {
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
   const [formData, setFormData] = React.useState<Record<string, any>>({})
   const [dragActive, setDragActive] = React.useState(false)
+  const [page, setPage] = React.useState(1)
+  const [total, setTotal] = React.useState(0)
+  const [pageSize] = React.useState(20)
   const { toast } = useToast()
 
-  const loadProducts = React.useCallback(() => {
+  const loadProducts = React.useCallback((pageNum = 1) => {
     setLoading(true)
-    fetch('/api/admin/product-management')
+    fetch(`/api/admin/product-management?page=${pageNum}&pageSize=${pageSize}`)
       .then(r => r.json())
-      .then(data => { setProducts(data); setLoading(false) })
+      .then(data => {
+        setProducts(data.data)
+        setTotal(data.total)
+        setPage(pageNum)
+        setLoading(false)
+      })
       .catch(err => { toast('載入商品失敗', 'error'); setLoading(false) })
-  }, [toast])
+  }, [pageSize, toast])
 
   React.useEffect(() => {
     loadProducts()
@@ -655,6 +663,28 @@ function ProductManagementTab() {
             </ul>
           )}
         </div>
+
+        {total > pageSize && (
+          <div className="flex items-center justify-between gap-2">
+            <button
+              onClick={() => loadProducts(page - 1)}
+              disabled={page === 1 || loading}
+              className="h-9 px-3 rounded-lg border border-zinc-300 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            >
+              ← 上一頁
+            </button>
+            <div className="text-xs text-zinc-600">
+              第 {page} / {Math.ceil(total / pageSize)} 頁
+            </div>
+            <button
+              onClick={() => loadProducts(page + 1)}
+              disabled={page >= Math.ceil(total / pageSize) || loading}
+              className="h-9 px-3 rounded-lg border border-zinc-300 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            >
+              下一頁 →
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 右側：商品編輯 + 預覽 */}
