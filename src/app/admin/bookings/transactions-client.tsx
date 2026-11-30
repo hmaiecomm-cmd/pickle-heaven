@@ -469,9 +469,13 @@ function ProductManagementTab() {
   const [selectedProduct, setSelectedProduct] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [search, setSearch] = React.useState('')
+  const [saving, setSaving] = React.useState(false)
+  const [deleting, setDeleting] = React.useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
+  const [formData, setFormData] = React.useState<Record<string, any>>({})
   const { toast } = useToast()
 
-  React.useEffect(() => {
+  const loadProducts = React.useCallback(() => {
     setLoading(true)
     fetch('/api/admin/product-management')
       .then(r => r.json())
@@ -479,11 +483,83 @@ function ProductManagementTab() {
       .catch(err => { toast('載入商品失敗', 'error'); setLoading(false) })
   }, [toast])
 
+  React.useEffect(() => {
+    loadProducts()
+  }, [loadProducts])
+
   const filtered = products.filter(p =>
     p.name.includes(search) || p.sku.includes(search)
   )
 
   const selected = selectedProduct ? products.find(p => p.id === selectedProduct) : null
+
+  React.useEffect(() => {
+    if (selected) {
+      setFormData({
+        name: selected.name,
+        description: selected.description,
+        price: selected.price,
+        published: selected.published,
+      })
+    }
+  }, [selected])
+
+  const handleSaveDraft = async () => {
+    if (!selected) return
+    setSaving(true)
+    try {
+      const res = await fetch(`/api/admin/product-management?id=${selected.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...formData, published: false }),
+      })
+      if (!res.ok) throw new Error('儲存失敗')
+      toast('已儲存為草稿', 'success')
+      loadProducts()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '儲存失敗', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handlePublish = async () => {
+    if (!selected) return
+    setSaving(true)
+    try {
+      const res = await fetch(`/api/admin/product-management?id=${selected.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...formData, published: true }),
+      })
+      if (!res.ok) throw new Error('發布失敗')
+      toast('已發布', 'success')
+      loadProducts()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '發布失敗', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!selected) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/admin/product-management?id=${selected.id}`, {
+        method: 'DELETE',
+      })
+      if (!res.ok) throw new Error('刪除失敗')
+      toast('已刪除商品', 'success')
+      setSelectedProduct(null)
+      setShowDeleteConfirm(false)
+      loadProducts()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '刪除失敗', 'error')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   return (
     <div className="lg:grid lg:grid-cols-[40%_60%] lg:items-start lg:gap-4 space-y-4 lg:space-y-0">
@@ -526,10 +602,6 @@ function ProductManagementTab() {
             </ul>
           )}
         </div>
-
-        <button className="w-full h-10 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700">
-          + 新增商品
-        </button>
       </div>
 
       {/* 右側：商品編輯 + 預覽 */}
@@ -550,7 +622,8 @@ function ProductManagementTab() {
                 <div>
                   <label className="text-xs font-medium">商品名稱</label>
                   <input
-                    defaultValue={selected.name}
+                    value={formData.name || ''}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
                   />
                 </div>
@@ -558,43 +631,75 @@ function ProductManagementTab() {
                 <div>
                   <label className="text-xs font-medium">商品描述</label>
                   <textarea
-                    defaultValue={selected.description}
+                    value={formData.description || ''}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     className="w-full h-24 mt-1 rounded-lg border border-zinc-300 p-3 text-sm"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-medium">原價</label>
-                    <input
-                      type="number"
-                      defaultValue={selected.price}
-                      className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium">售價</label>
-                    <input
-                      type="number"
-                      defaultValue={selected.price}
-                      className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
-                    />
-                  </div>
+                <div>
+                  <label className="text-xs font-medium">售價</label>
+                  <input
+                    type="number"
+                    value={formData.price || ''}
+                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) })}
+                    className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
+                  />
                 </div>
 
                 <div className="flex items-center gap-3 pt-2 border-t">
-                  <input type="checkbox" defaultChecked={selected.published} />
+                  <input
+                    type="checkbox"
+                    checked={formData.published || false}
+                    onChange={(e) => setFormData({ ...formData, published: e.target.checked })}
+                  />
                   <label className="text-xs">立即上架</label>
                 </div>
 
                 <div className="flex gap-2 pt-2">
-                  <button className="flex-1 h-10 rounded-lg border border-zinc-300 text-sm font-medium">
-                    儲存草稿
+                  <button
+                    onClick={handleSaveDraft}
+                    disabled={saving}
+                    className="flex-1 h-10 rounded-lg border border-zinc-300 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+                  >
+                    {saving ? '儲存中...' : '儲存草稿'}
                   </button>
-                  <button className="flex-1 h-10 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700">
-                    儲存並發布
+                  <button
+                    onClick={handlePublish}
+                    disabled={saving}
+                    className="flex-1 h-10 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 disabled:opacity-50"
+                  >
+                    {saving ? '發布中...' : '儲存並發布'}
                   </button>
                 </div>
+
+                <button
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="w-full h-10 rounded-lg border border-red-300 text-red-600 text-sm font-medium hover:bg-red-50"
+                >
+                  🗑️ 刪除商品
+                </button>
+
+                {showDeleteConfirm && (
+                  <div className="rounded-lg bg-red-50 p-4 border border-red-200 space-y-3">
+                    <div className="text-sm text-red-800">確定要刪除「{selected.name}」嗎？此操作無法撤銷。</div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setShowDeleteConfirm(false)}
+                        className="flex-1 h-9 rounded-lg border border-red-300 text-sm"
+                      >
+                        取消
+                      </button>
+                      <button
+                        onClick={handleDelete}
+                        disabled={deleting}
+                        className="flex-1 h-9 rounded-lg bg-red-600 text-white text-sm hover:bg-red-700 disabled:opacity-50"
+                      >
+                        {deleting ? '刪除中...' : '確認刪除'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -603,12 +708,12 @@ function ProductManagementTab() {
               <div className="text-xs font-semibold mb-3">📱 前台預覽</div>
               <div className="border border-zinc-200 rounded-lg p-3 space-y-2">
                 <div className="aspect-square rounded bg-zinc-100" />
-                <div className="text-xs font-medium line-clamp-2">{selected.name}</div>
-                <div className="text-xs text-zinc-500 line-clamp-2">{selected.description}</div>
+                <div className="text-xs font-medium line-clamp-2">{formData.name || selected.name}</div>
+                <div className="text-xs text-zinc-500 line-clamp-2">{formData.description || selected.description}</div>
                 <div className="flex gap-1 text-xs">
-                  <span className="font-semibold text-green-600">NT${selected.price}</span>
-                  <span className="text-zinc-400 line-through">NT${selected.price}</span>
+                  <span className="font-semibold text-green-600">NT${formData.price || selected.price}</span>
                 </div>
+                {formData.published && <div className="text-xs text-green-600 font-medium">✅ 已上架</div>}
                 <button className="w-full h-8 rounded bg-green-600 text-white text-xs font-medium hover:bg-green-700">
                   加入購物車
                 </button>
