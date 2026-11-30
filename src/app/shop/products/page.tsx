@@ -78,9 +78,19 @@ export default function ProductsPage() {
                     <div className="flex items-end justify-between pt-2">
                       <div className="text-lg font-bold text-green-600">NT${p.price.toLocaleString()}</div>
                       <button
-                        onClick={(e) => {
+                        onClick={async (e) => {
                           e.preventDefault()
-                          // TODO: 添加到購物車
+                          try {
+                            const res = await fetch('/api/shop/cart', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ productId: p.id, quantity: 1 }),
+                            })
+                            if (!res.ok) throw new Error('添加失敗')
+                            alert('已添加到購物車')
+                          } catch (err) {
+                            alert(err instanceof Error ? err.message : '添加購物車失敗')
+                          }
                         }}
                         disabled={p.stock === 0}
                         className="h-8 w-8 rounded-lg bg-green-600 text-white flex items-center justify-center hover:bg-green-700 disabled:opacity-50"
