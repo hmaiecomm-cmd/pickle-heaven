@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Search, ChevronDown, Edit, Plus, Trash2, TrendingUp, TrendingDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Product, ProductInventory, InventoryTransaction } from '@prisma/client'
+import { AdjustInventoryDialog } from './adjust-inventory-dialog'
 
 type ProductWithInventory = Product & {
   inventory?: (ProductInventory & {
@@ -12,7 +13,7 @@ type ProductWithInventory = Product & {
 }
 
 export function ProductsClient({
-  products,
+  products: initialProducts,
   canEdit,
 }: {
   products: ProductWithInventory[]
@@ -22,6 +23,9 @@ export function ProductsClient({
   const [selectedProducts, setSelectedProducts] = React.useState<Set<string>>(new Set())
   const [view, setView] = React.useState<'list' | 'grid'>('list')
   const [expandedProduct, setExpandedProduct] = React.useState<string | null>(null)
+  const [products, setProducts] = React.useState(initialProducts)
+  const [adjustmentDialogOpen, setAdjustmentDialogOpen] = React.useState(false)
+  const [selectedProductForAdjustment, setSelectedProductForAdjustment] = React.useState<ProductWithInventory | null>(null)
 
   const filtered = products.filter(
     (p) =>
@@ -255,7 +259,13 @@ export function ProductsClient({
                               </div>
 
                               {canEdit && (
-                                <button className="mt-4 w-full h-9 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">
+                                <button
+                                  onClick={() => {
+                                    setSelectedProductForAdjustment(product)
+                                    setAdjustmentDialogOpen(true)
+                                  }}
+                                  className="mt-4 w-full h-9 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+                                >
                                   調整庫存
                                 </button>
                               )}
@@ -364,6 +374,38 @@ export function ProductsClient({
             </div>
           ))}
         </div>
+      )}
+
+      {/* 庫存調整對話框 */}
+      {selectedProductForAdjustment && (
+        <AdjustInventoryDialog
+          open={adjustmentDialogOpen}
+          product={selectedProductForAdjustment}
+          onClose={() => {
+            setAdjustmentDialogOpen(false)
+            setSelectedProductForAdjustment(null)
+          }}
+          onSuccess={() => {
+            // 刷新數據
+            if (selectedProductForAdjustment.id) {
+              const updatedProducts = products.map((p) =>
+                p.id === selectedProductForAdjustment.id
+                  ? {
+                      ...p,
+                      inventory: p.inventory
+                        ? {
+                            ...p.inventory,
+                            currentQuantity:
+                              (p.inventory.currentQuantity ?? 0) + 1,
+                          }
+                        : null,
+                    }
+                  : p,
+              )
+              setProducts(updatedProducts)
+            }
+          }}
+        />
       )}
     </div>
   )
