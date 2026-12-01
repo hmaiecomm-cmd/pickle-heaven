@@ -1,13 +1,38 @@
-import { NotOpen } from '@/components/admin/page-bits'
+import type { Metadata } from 'next'
+import { pagePermission } from '@/lib/admin-auth'
+import { can } from '@/lib/admin-permissions'
+import { prisma } from '@/lib/db'
+import { Forbidden, PageTitle } from '@/components/admin/page-bits'
+import { ProductsClient } from './products-client'
 
-export const metadata = { title: '商品與庫存' }
+export const metadata: Metadata = { title: '商品與庫存' }
+export const dynamic = 'force-dynamic'
 
-export default function ProductsPage() {
+export default async function ProductsPage() {
+  const ctx = await pagePermission('marketing')
+  if (ctx === 'forbidden') return <Forbidden />
+
+  const products = await prisma.product.findMany({
+    orderBy: { createdAt: 'desc' },
+    include: {
+      inventory: {
+        include: {
+          transactions: {
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+          },
+        },
+      },
+    },
+  })
+
   return (
-    <NotOpen
-      title="商品與庫存"
-      reason="商城尚未建立，系統沒有商品與庫存資料。"
-      needs={['商品資料（名稱、價格、圖片、規格）', '庫存數量與調整紀錄', '前台購買與付款流程']}
-    />
+    <div>
+      <PageTitle
+        title="商品與庫存"
+        desc="管理商品資料、庫存數量、進出貨記錄。支援批量上下架、庫存調整。"
+      />
+      <ProductsClient products={products} canEdit={can(ctx.role, 'marketing')} />
+    </div>
   )
 }
