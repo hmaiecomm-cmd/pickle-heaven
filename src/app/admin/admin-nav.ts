@@ -71,10 +71,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: '場地設定', href: '/admin/courts', permission: 'courts' },
       { label: '維護與封場', href: '/admin/maintenance', permission: 'courts' },
       { label: '訂單紀錄', href: '/admin/bookings', permission: 'bookings' },
-      { label: '商品訂單查詢', href: '/admin/bookings?tab=products', permission: 'marketing' },
-      { label: '商品進貨管理', href: '/admin/bookings?tab=products&section=inbound', permission: 'marketing' },
-      { label: '商品出貨管理', href: '/admin/bookings?tab=products&section=outbound', permission: 'marketing' },
-      { label: '庫存異動紀錄', href: '/admin/bookings?tab=products&section=inventory', permission: 'marketing' },
     ],
   },
   {
@@ -160,8 +156,8 @@ export const ALIAS_PATHS: Record<string, string> = {
   '/admin/automation': '/admin/devices', // 無人營運管理／設備智慧排程
   '/admin/iot': '/admin/engineer_testmode', // IoT 相關頁面導航別名
   // 訂單紀錄相關別名 - 全部歸到 /admin/bookings（預約與訂單下的訂單紀錄）
-  '/admin/bookings/products': '/admin/bookings?tab=products',
-  '/admin/product-orders': '/admin/bookings?tab=products',
+  '/admin/bookings/products': '/admin/bookings',
+  '/admin/product-orders': '/admin/bookings',
   '/admin/product-management': '/admin/settings/products',
   '/admin/products': '/admin/settings/products',
   // 財務相關別名 - 全部歸到 /admin/finance
@@ -181,12 +177,12 @@ export const ALIAS_PATHS: Record<string, string> = {
   // 商城商品相關重定向
   '/admin/marketing/products': '/admin/settings/products',
   // 進出貨管理（已移動到商品訂單下）
-  '/admin/inventory/inbound': '/admin/bookings?tab=products&section=inbound',
-  '/admin/inventory/outbound': '/admin/bookings?tab=products&section=outbound',
-  '/admin/inventory': '/admin/bookings?tab=products',
-  '/admin/inbound': '/admin/bookings?tab=products&section=inbound',
-  '/admin/outbound': '/admin/bookings?tab=products&section=outbound',
-  '/admin/shipment': '/admin/bookings?tab=products&section=outbound',
+  '/admin/inventory/inbound': '/admin/bookings',
+  '/admin/inventory/outbound': '/admin/bookings',
+  '/admin/inventory': '/admin/bookings',
+  '/admin/inbound': '/admin/bookings',
+  '/admin/outbound': '/admin/bookings',
+  '/admin/shipment': '/admin/bookings',
   // 舊活動相關頁面重定向到行銷
   '/admin/activities': '/admin/marketing',
   '/admin/sessions': '/admin/marketing',

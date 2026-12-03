@@ -10,6 +10,8 @@ import { useAiFilters } from '@/components/admin/ai-context'
 import type { OrderListResult } from '@/server/admin-orders'
 import { searchOrdersAction } from '@/server/admin-ops-actions'
 import { OrderDetailPanel, orderStateOf } from './order-detail-panel'
+import { ProductOrdersSection } from './product-orders'
+import { normalizeProductSection, PRODUCT_SECTIONS, type ProductSection } from '@/lib/product-order-labels'
 import type { PointsLedger, Voucher, User } from '@prisma/client'
 
 export const PAYMENT = { PENDING: ['待付款', 'amber'], PAID: ['已付款', 'green'], FAILED: ['付款失敗', 'red'], UNPAID: ['未付款', 'gray'] } as const
@@ -75,7 +77,6 @@ export function TransactionsClient({
   const router = useRouter()
   const { toast } = useToast()
   const [tab, setTab] = React.useState<'venue' | 'activity' | 'products' | 'points'>(openTab || 'venue')
-  const [productSection, setProductSection] = React.useState<string>(section || 'list')
   const [data, setData] = React.useState(initial)
   const [draft, setDraft] = React.useState<Query>(initial.query)
   const [loading, setLoading] = React.useState(false)
@@ -349,7 +350,7 @@ export function TransactionsClient({
       )}
 
       {tab === 'products' && (
-        <ProductOrdersTab initialSection={productSection} />
+        <ProductOrdersTab initialSection={section} />
       )}
 
       {tab === 'points' && (
@@ -462,252 +463,30 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-// 商品訂單列表組件
-function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string }) {
-  const [section, setSection] = React.useState<'list' | 'inbound' | 'outbound' | 'inventory'>(
-    (initialSection as any) || 'list'
-  )
-  const [orders, setOrders] = React.useState<any[]>([])
-  const [loading, setLoading] = React.useState(false)
-  const [search, setSearch] = React.useState('')
-  const [status, setStatus] = React.useState('')
-  const [paymentStatus, setPaymentStatus] = React.useState('')
-  const [page, setPage] = React.useState(1)
-  const [total, setTotal] = React.useState(0)
-  const [selectedOrder, setSelectedOrder] = React.useState<string | null>(null)
-  const [stats, setStats] = React.useState({ totalAmount: 0, pendingCount: 0, paidCount: 0, shippedCount: 0, deliveredCount: 0 })
-  const { toast } = useToast()
-
-  const loadOrders = React.useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams()
-      if (search) params.append('q', search)
-      if (status) params.append('status', status)
-      if (paymentStatus) params.append('paymentStatus', paymentStatus)
-      params.append('page', String(page))
-      params.append('pageSize', '20')
-
-      const res = await fetch(`/api/admin/product-orders?${params}`)
-      if (!res.ok) throw new Error('取得訂單失敗')
-      const result = await res.json()
-      setOrders(result.data || [])
-      setTotal(result.total || 0)
-
-      // 計算統計數據
-      if (page === 1) {
-        const allRes = await fetch(`/api/admin/product-orders?pageSize=1000`)
-        if (allRes.ok) {
-          const allData = await allRes.json()
-          const allOrders = allData.data || []
-          const newStats = {
-            totalAmount: allOrders.reduce((sum: number, o: any) => sum + (o.total || 0), 0),
-            pendingCount: allOrders.filter((o: any) => o.status === 'PENDING').length,
-            paidCount: allOrders.filter((o: any) => o.status === 'PAID' || o.paymentStatus === 'SUCCESS').length,
-            shippedCount: allOrders.filter((o: any) => o.shippingStatus === 'SHIPPED').length,
-            deliveredCount: allOrders.filter((o: any) => o.shippingStatus === 'DELIVERED').length,
-          }
-          setStats(newStats)
-        }
-      }
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '取得訂單失敗', 'error')
-    } finally {
-      setLoading(false)
-    }
-  }, [search, status, paymentStatus, page, toast])
-
-  React.useEffect(() => {
-    if (section === 'list') void loadOrders()
-  }, [loadOrders, section])
-
+// 商品訂單：訂單列表、進貨、出貨、庫存異動只在這個分頁內切換
+function ProductOrdersTab({ initialSection }: { initialSection?: string }) {
+  const [section, setSection] = React.useState<ProductSection>(normalizeProductSection(initialSection))
+  const go = (s: ProductSection) => {
+    setSection(s)
+    window.history.replaceState(null, '', `/admin/bookings?tab=products&section=${s}`)
+  }
   return (
     <div className="space-y-4">
-      {section === 'list' && (
-        <>
-          {/* 統計卡片 */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#eef7e6] to-[#dcefcf] p-4">
-              <div className="text-xs font-medium text-[#3d4a40] mb-1">訂單總額</div>
-              <div className="text-2xl font-bold text-[#1f2a22]">NT${(stats.totalAmount).toLocaleString()}</div>
-            </div>
-            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#fef3f0] to-[#fde5dd] p-4">
-              <div className="text-xs font-medium text-[#3d4a40] mb-1">待付款</div>
-              <div className="text-2xl font-bold text-[#d97706]">{stats.pendingCount}</div>
-            </div>
-            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#eef5ff] to-[#dde9ff] p-4">
-              <div className="text-xs font-medium text-[#3d4a40] mb-1">已付款</div>
-              <div className="text-2xl font-bold text-[#2563eb]">{stats.paidCount}</div>
-            </div>
-            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#fef3f0] to-[#fde5dd] p-4">
-              <div className="text-xs font-medium text-[#3d4a40] mb-1">已出貨</div>
-              <div className="text-2xl font-bold text-[#d97706]">{stats.shippedCount}</div>
-            </div>
-            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#eef7e6] to-[#dcefcf] p-4">
-              <div className="text-xs font-medium text-[#3d4a40] mb-1">已完成</div>
-              <div className="text-2xl font-bold text-[#16a34a]">{stats.deliveredCount}</div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* 子導航標籤 */}
-      <div className="flex gap-1 border-b border-zinc-200 mb-4">
-        {['list', 'inbound', 'outbound', 'inventory'].map((s) => (
+      <div className="flex gap-1 border-b border-zinc-200" role="tablist" aria-label="商品訂單功能">
+        {PRODUCT_SECTIONS.map((s) => (
           <button
             key={s}
-            onClick={() => {
-              setSection(s as any)
-              window.history.replaceState(null, '', s === 'list' ? '/admin/bookings?tab=products' : `/admin/bookings?tab=products&section=${s}`)
-            }}
-            className={`px-4 py-2 text-sm font-medium transition-colors ${
-              section === s
-                ? 'border-b-2 border-green-600 text-green-600'
-                : 'text-zinc-600 hover:text-zinc-900'
-            }`}
+            type="button"
+            role="tab"
+            aria-selected={section === s}
+            onClick={() => go(s)}
+            className={cn('px-4 py-2 text-sm font-medium transition-colors', section === s ? 'border-b-2 border-green-600 text-green-600' : 'text-zinc-600 hover:text-zinc-900')}
           >
-            {{ list: '訂單列表', inbound: '進貨管理', outbound: '出貨管理', inventory: '庫存異動' }[s]}
+            {PRODUCT_SECTION_LABEL[s]}
           </button>
         ))}
       </div>
-
-      {section === 'list' && (
-        <>
-          <div className="space-y-3 rounded-2xl border border-[#e3e8dc] bg-white p-4">
-            <div className="flex gap-2 flex-wrap">
-              <div className="relative min-w-0 flex-1 min-w-80">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
-                <input
-                  value={search}
-                  onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-                  placeholder="搜尋訂單號、客人姓名、Email..."
-                  className="h-10 w-full rounded-lg border border-[#d7dfcf] bg-white pl-9 pr-3 text-sm"
-                />
-              </div>
-              <select
-                value={status}
-                onChange={(e) => { setStatus(e.target.value); setPage(1) }}
-                className="h-10 rounded-lg border border-[#d7dfcf] bg-white px-3 text-sm"
-              >
-                <option value="">所有訂單狀態</option>
-                <option value="PENDING">待付款</option>
-                <option value="PAID">已付款</option>
-                <option value="PROCESSING">處理中</option>
-                <option value="SHIPPED">已出貨</option>
-                <option value="DELIVERED">已送達</option>
-                <option value="CANCELLED">已取消</option>
-              </select>
-              <select
-                value={paymentStatus}
-                onChange={(e) => { setPaymentStatus(e.target.value); setPage(1) }}
-                className="h-10 rounded-lg border border-[#d7dfcf] bg-white px-3 text-sm"
-              >
-                <option value="">所有付款狀態</option>
-                <option value="PENDING">待付款</option>
-                <option value="SUCCESS">已付款</option>
-                <option value="FAILED">付款失敗</option>
-                <option value="REFUNDED">已退款</option>
-              </select>
-            </div>
-          </div>
-
-          {orders.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-600">
-              {loading ? '載入中...' : '沒有符合條件的商品訂單'}
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto rounded-2xl border border-[#e3e8dc] bg-white">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-[#eef1e9] bg-[#fafcf7]">
-                    <tr>
-                      <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">訂單編號</th>
-                      <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">客人</th>
-                      <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">商品</th>
-                      <th className="px-4 py-3 text-right font-semibold text-[#3d4a40]">金額</th>
-                      <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">訂單狀態</th>
-                      <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">付款</th>
-                      <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">操作</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#eef1e9]">
-                    {orders.map((order) => (
-                      <tr key={order.id} className="hover:bg-[#fafcf7]">
-                        <td className="px-4 py-3 font-mono font-semibold text-[#1f2a22]">{order.code}</td>
-                        <td className="px-4 py-3">
-                          <div className="text-[#1f2a22]">{order.user?.displayName}</div>
-                          <div className="text-xs text-muted">{order.user?.email}</div>
-                        </td>
-                        <td className="px-4 py-3">
-                          {order.items.map((item: any, i: number) => (
-                            <div key={i} className="text-xs">
-                              {item.product?.name} ×{item.quantity}
-                            </div>
-                          ))}
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold text-[#1f2a22]">NT${order.total.toLocaleString()}</td>
-                        <td className="px-4 py-3 text-center">
-                          <Pill tone={
-                            order.status === 'DELIVERED' ? 'green' :
-                            order.status === 'CANCELLED' ? 'gray' :
-                            order.status === 'SHIPPED' ? 'blue' : 'amber'
-                          }>
-                            {order.status === 'PENDING' ? '待付款' :
-                             order.status === 'PAID' ? '已付款' :
-                             order.status === 'PROCESSING' ? '處理中' :
-                             order.status === 'SHIPPED' ? '已出貨' :
-                             order.status === 'DELIVERED' ? '已送達' : '已取消'}
-                          </Pill>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <Pill tone={
-                            order.paymentStatus === 'SUCCESS' ? 'green' :
-                            order.paymentStatus === 'FAILED' ? 'red' :
-                            order.paymentStatus === 'REFUNDED' ? 'gray' : 'amber'
-                          }>
-                            {order.paymentStatus === 'PENDING' ? '待付' :
-                             order.paymentStatus === 'SUCCESS' ? '已付' :
-                             order.paymentStatus === 'FAILED' ? '失敗' : '已退'}
-                          </Pill>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <button
-                            onClick={() => setSelectedOrder(order.id)}
-                            className="text-xs text-green-600 hover:underline font-medium"
-                          >
-                            檢視
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted">共 {total} 筆訂單</span>
-                <div className="flex gap-2">
-                  <button
-                    disabled={page <= 1 || loading}
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
-                    className="h-10 rounded-lg border border-[#d7dfcf] bg-white px-3 disabled:opacity-40"
-                  >
-                    上一頁
-                  </button>
-                  <span className="flex items-center px-3">第 {page} 頁</span>
-                  <button
-                    disabled={page * 20 >= total || loading}
-                    onClick={() => setPage(p => p + 1)}
-                    className="h-10 rounded-lg border border-[#d7dfcf] bg-white px-3 disabled:opacity-40"
-                  >
-                    下一頁
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-        </>
-      )}
+      {section === 'orders' && <ProductOrdersSection />}
       {section === 'inbound' && <InboundTab />}
       {section === 'outbound' && <OutboundTab />}
       {section === 'inventory' && <InventoryTab />}
@@ -715,7 +494,8 @@ function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string
   )
 }
 
-// 進貨管理標籤頁
+const PRODUCT_SECTION_LABEL: Record<ProductSection, string> = { orders: '訂單列表', inbound: '進貨管理', outbound: '出貨管理', inventory: '庫存異動' }
+
 function InboundTab() {
   const [orders, setOrders] = React.useState<any[]>([])
   const [loading, setLoading] = React.useState(true)

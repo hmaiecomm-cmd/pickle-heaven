@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test": "tsx -r ./scripts/stub-server-only.cjs --env-file-if-exists=.env --env-file-if-exists=.env.local --test tests/*.test.ts",
     "db:generate": "node scripts/generate-prisma.mjs",
     "db:push": "echo \"Turso 請改用 npm run db:turso:init（見 README）\" && exit 1",
     "db:seed": "tsx prisma/seed.ts",

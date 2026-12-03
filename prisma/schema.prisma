@@ -3682,3 +3682,206 @@ model OutboundItem {
   @@index([orderId])
   @@index([productId])
 }
+
+// ============ IoT Heartbeat 管理（新增 2026-12-03）============
+
+model EdgeHubHeartbeat {
+  id                 String   @id @default(cuid())
+  venueId            String
+  siteId             String   // Edge PC 的唯一 siteId（如 "venue-123" 或 "venue-123-sim"）
+  edgeId             String   // Edge Hub 識別碼
+  courtName          String   // 場館名稱
+
+  // Heartbeat 內容
+  sequenceNumber     Int      // 心跳序號，用於檢測丟包
+  currentTime        DateTime // Edge PC 報告的當前時間
+  connectionStatus   String   // "ONLINE", "OFFLINE", "DEGRADED"
+  hubAddress         String?  // 浮動 IP 或連接識別信息（來自 heartbeat）
+
+  // 時間戳
+  lastSeenAt         DateTime @default(now()) // 最後收到心跳的時間
+  reportedAt         DateTime // Edge PC 報告的時間
+
+  // 狀態診斷
+  latency            Int?     // 往返延遲（毫秒）
+  clockDrift         Int?     // 時間差（毫秒）
+  lastError          String?  // 最後一次錯誤
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([venueId])
+  @@index([siteId])
+  @@index([lastSeenAt])
+  @@index([createdAt])
+}
+
+// ============ API 請求日誌（新增 2026-12-03）============
+
+model IoTApiLog {
+  id                 String   @id @default(cuid())
+  venueId            String
+  siteId             String   // Edge PC siteId
+
+  // 請求信息
+  method             String   // "POST", "GET" 等
+  path               String   // "/heartbeat", "/bookinfo" 等
+  sequenceNumber     Int?     // 該 API 的序號（如果有）
+
+  // 請求內容
+  requestBody        String?  // JSON 字符串（CardCode 已遮罩）
+  requestAt          DateTime
+
+  // 回應內容
+  statusCode         Int      // HTTP 狀態碼
+  responseBody       String?  // JSON 字符串（CardCode 已遮罩）
+  responseAt         DateTime
+  latency            Int      // 毫秒
+
+  // 錯誤信息
+  errorCode          String?  // API 自定義錯誤碼
+  errorMessage       String?  // 錯誤信息
+
+  // 重試信息
+  retryCount         Int      @default(0) // 重試次數
+
+  createdAt          DateTime @default(now())
+  expiresAt          DateTime // 自動刪除時間（30 天後）
+
+  @@index([venueId])
+  @@index([siteId])
+  @@index([method])
+  @@index([path])
+  @@index([requestAt])
+  @@index([expiresAt])
+}
+
+// ============ 設備狀態歷史（新增 2026-12-03）============
+
+model DeviceStatusHistory {
+  id                 String   @id @default(cuid())
+  venueId            String
+  deviceId           String   // 設備代碼或名稱
+
+  // 狀態值
+  value              String?  // ON/OFF 或其他值
+  status             String   // "OK", "ERROR", "OFFLINE" 等
+
+  // Dostatus 信息
+  sequenceNumber     Int?     // dostatus API 的序號
+  errorCode          String?  // dostatus 錯誤碼
+
+  // 控制來源
+  source             String   // "BOOKING", "BUSINESS_HOURS", "NIGHT_RULE", "MANUAL", "SIMULATOR", "UNKNOWN"
+
+  // 預約相關
+  reservationId      String?  // 關聯的預約 ID
+
+  // 異常檢測
+  stateExpired       Boolean  @default(false) // 狀態是否已過期
+  mismatch           Boolean  @default(false) // 實際狀態是否與命令不一致
+
+  // 命令相關
+  lastCommandId      String?  // 最後一次下達的命令 ID
+  lastCommandStatus  String?  // 命令執行狀態
+  lastCommandAt      DateTime?
+
+  reportedAt         DateTime // 狀態報告時間
+  createdAt          DateTime @default(now())
+
+  @@index([venueId])
+  @@index([deviceId])
+  @@index([reportedAt])
+  @@index([createdAt])
+}
+
+// ============ Doask 命令歷史（新增 2026-12-03）============
+
+model DoaskCommandHistory {
+  id                 String   @id @default(cuid())
+  venueId            String
+  siteId             String   // Edge PC siteId
+
+  // 命令識別
+  commandId          String   @unique // 云端生成的唯一命令 ID
+  sequenceNumber     Int      // Doask API 序號
+
+  // 目標設備
+  equipmentCode      String   // 設備代碼
+  equipmentName      String   // 設備名稱
+  channel            Int?     // 通道號（0-15 之類）
+
+  // 命令內容
+  requestedValue     String   // 要求設定的值（如 "ON", "OFF"）
+  source             String   // "BOOKING", "MANUAL", "SIMULATOR" 等
+  triggerType        String?  // 觸發類型
+
+  // 預約相關
+  bookingId          String?  // 關聯的預約 ID
+
+  // 命令執行狀態
+  requestedAt        DateTime
+  sentAt             DateTime?
+  acknowledgedAt     DateTime?
+  completedAt        DateTime?
+
+  status             String   // "PENDING", "SENT", "ACKED", "COMPLETED", "FAILED", "TIMEOUT"
+  errorCode          String?  // 錯誤碼
+
+  // 重試
+  retryCount         Int      @default(0)
+
+  // 回應載荷
+  responsePayload    String?  // JSON 字符串
+
+  createdAt          DateTime @default(now())
+
+  @@index([venueId])
+  @@index([siteId])
+  @@index([commandId])
+  @@index([status])
+  @@index([requestedAt])
+}
+
+// ============ Lockcode 同步歷史（新增 2026-12-03）============
+
+model LockcodeSyncHistory {
+  id                 String   @id @default(cuid())
+  venueId            String
+  siteId             String   // Edge PC siteId
+
+  // 同步識別
+  syncId             String   @unique // 本次同步的唯一 ID
+  sequenceNumber     Int      // Lockcode API 序號
+
+  // 同步類型
+  syncType           String   // "FULL", "INCREMENTAL_ADD", "INCREMENTAL_DELETE"
+
+  // 密碼統計
+  totalCodes         Int      // 本次同步的密碼總數
+  acceptedCodes      Int      // 接受的密碼數
+  rejectedCodes      Int      // 拒絕的密碼數
+
+  // 預約相關
+  validStartTime     DateTime?
+  validEndTime       DateTime?
+
+  // 同步狀態
+  requestedAt        DateTime
+  responseAt         DateTime?
+
+  status             String   // "PENDING", "COMPLETED", "PARTIAL", "FAILED"
+  errorCode          String?  // 錯誤碼
+  errorMessage       String?  // 錯誤信息
+
+  // 被拒的密碼信息
+  rejectedDetail     String?  // JSON 字符串，記錄被拒密碼的原因
+
+  createdAt          DateTime @default(now())
+
+  @@index([venueId])
+  @@index([siteId])
+  @@index([syncId])
+  @@index([status])
+  @@index([requestedAt])
+}

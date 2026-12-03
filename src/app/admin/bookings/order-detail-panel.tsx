@@ -37,7 +37,7 @@ const REFUND_STATE: Record<string, [string, 'blue' | 'green' | 'red' | 'amber' |
 }
 const REFUND_METHOD_LABEL: Record<string, string> = { ORIGINAL: '原付款方式', POINTS: '點數退費', MANUAL: '現金轉帳（人工）' }
 
-function Section({ icon: Icon, title, defaultOpen = true, right, children, id }: { icon: typeof FileText; title: string; defaultOpen?: boolean; right?: React.ReactNode; children: React.ReactNode; id?: string }) {
+export function Section({ icon: Icon, title, defaultOpen = true, right, children, id }: { icon: typeof FileText; title: string; defaultOpen?: boolean; right?: React.ReactNode; children: React.ReactNode; id?: string }) {
   const [open, setOpen] = React.useState(defaultOpen)
   const bodyId = React.useId()
   return (
@@ -55,7 +55,7 @@ function Section({ icon: Icon, title, defaultOpen = true, right, children, id }:
   )
 }
 
-function Block({ tone, children, className }: { tone: keyof typeof TONE; children: React.ReactNode; className?: string }) {
+export function Block({ tone, children, className }: { tone: keyof typeof TONE; children: React.ReactNode; className?: string }) {
   return <div className={cn('rounded-xl p-3 ring-1', TONE[tone], className)}>{children}</div>
 }
 
