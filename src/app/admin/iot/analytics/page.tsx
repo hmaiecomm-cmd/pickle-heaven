@@ -1,25 +1,15 @@
-/**
- * 後台頁面：/admin/iot/analytics
- *
- * IoT 設備狀態分析與報告
- * - 實時設備可用性監控
- * - 命令成功率分析
- * - 性能指標展示
- * - 數據匯出功能
- */
-
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '~/components/ui/card'
-import { Button } from '~/components/ui/button'
-import { Badge } from '~/components/ui/badge'
+} from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import {
   BarChart3,
   TrendingUp,
@@ -35,7 +25,6 @@ export default function IoTAnalyticsPage() {
   const [selectedVenue, setSelectedVenue] = useState('venue-001')
   const [loading, setLoading] = useState(false)
 
-  // 模擬數據
   const venues = [
     { id: 'venue-001', name: '新店球場' },
     { id: 'venue-002', name: '信義球場' },
@@ -71,7 +60,6 @@ export default function IoTAnalyticsPage() {
   const handleExport = async (format: 'csv' | 'json') => {
     setLoading(true)
     try {
-      // 模擬導出
       const data = {
         venueId: selectedVenue,
         exportedAt: new Date().toISOString(),
@@ -104,12 +92,11 @@ export default function IoTAnalyticsPage() {
       ['Date', 'Availability Rate'],
       ...data.availabilityData.map((d: any) => [d.date, d.rate]),
     ]
-    return rows.map(r => r.join(',')).join('\n')
+    return rows.map((r: any) => r.join(',')).join('\n')
   }
 
   return (
     <div className="space-y-6 p-6">
-      {/* 頁頭 */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">IoT 狀態分析</h1>
@@ -139,7 +126,6 @@ export default function IoTAnalyticsPage() {
         </div>
       </div>
 
-      {/* 場館選擇 */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-sm">選擇場館</CardTitle>
@@ -162,9 +148,7 @@ export default function IoTAnalyticsPage() {
         </CardContent>
       </Card>
 
-      {/* 統計卡片 */}
       <div className="grid gap-4 md:grid-cols-4">
-        {/* 在線設備 */}
         <Card>
           <CardContent className="pt-6">
             <div className="bg-green-50 rounded-lg p-3 inline-block mb-3">
@@ -177,7 +161,6 @@ export default function IoTAnalyticsPage() {
           </CardContent>
         </Card>
 
-        {/* 設備可用率 */}
         <Card>
           <CardContent className="pt-6">
             <div className="bg-blue-50 rounded-lg p-3 inline-block mb-3">
@@ -190,7 +173,6 @@ export default function IoTAnalyticsPage() {
           </CardContent>
         </Card>
 
-        {/* 命令成功率 */}
         <Card>
           <CardContent className="pt-6">
             <div className="bg-green-50 rounded-lg p-3 inline-block mb-3">
@@ -203,7 +185,6 @@ export default function IoTAnalyticsPage() {
           </CardContent>
         </Card>
 
-        {/* 總命令數 */}
         <Card>
           <CardContent className="pt-6">
             <div className="bg-purple-50 rounded-lg p-3 inline-block mb-3">
@@ -217,14 +198,12 @@ export default function IoTAnalyticsPage() {
         </Card>
       </div>
 
-      {/* 可用性趨勢 */}
       <Card>
         <CardHeader>
           <CardTitle>設備可用性趨勢</CardTitle>
           <CardDescription>過去 8 天的設備在線狀態</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* 迷你圖表 */}
           <div className="space-y-2">
             {availabilityData.map((data, i) => (
               <div key={i} className="flex items-center gap-3">
@@ -242,7 +221,6 @@ export default function IoTAnalyticsPage() {
             ))}
           </div>
 
-          {/* 統計摘要 */}
           <div className="grid gap-3 md:grid-cols-3 mt-6 pt-6 border-t">
             {[
               { label: '平均可用性', value: '96.1%' },
@@ -258,14 +236,12 @@ export default function IoTAnalyticsPage() {
         </CardContent>
       </Card>
 
-      {/* 命令成功率 */}
       <Card>
         <CardHeader>
           <CardTitle>命令執行統計</CardTitle>
           <CardDescription>命令成功率與失敗分析</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* 成功率進度條 */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-medium">成功率</span>
@@ -285,7 +261,6 @@ export default function IoTAnalyticsPage() {
             </div>
           </div>
 
-          {/* 失敗分析 */}
           <div className="border-t pt-4 space-y-3">
             <h4 className="font-medium text-sm">執行統計</h4>
             {[
@@ -339,22 +314,9 @@ export default function IoTAnalyticsPage() {
               </div>
             ))}
           </div>
-
-          {/* 建議 */}
-          {stats.commandSuccess < 95 && (
-            <div className="bg-orange-50 border border-orange-200 rounded p-3 mt-4">
-              <p className="text-xs text-orange-900 font-medium">
-                ⚠ 成功率低於 95%
-              </p>
-              <p className="text-xs text-orange-700 mt-1">
-                建議檢查 Hub 連接狀態或網絡穩定性
-              </p>
-            </div>
-          )}
         </CardContent>
       </Card>
 
-      {/* 性能指標 */}
       <Card>
         <CardHeader>
           <CardTitle>命令執行性能</CardTitle>
@@ -377,18 +339,17 @@ export default function IoTAnalyticsPage() {
         </CardContent>
       </Card>
 
-      {/* 安全提示 */}
       <Card className="bg-blue-50 border-blue-200">
         <CardContent className="pt-6 flex gap-3">
           <AlertCircle className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-blue-900">
             <p className="font-medium">系統狀態正常</p>
-            <ul className="list-disc list-inside text-xs mt-2 space-y-1">
-              <li>所有 Hub 連接正常</li>
-              <li>設備可用性 > 95%</li>
-              <li>命令成功率 > 98%</li>
-              <li>無待解決告警</li>
-            </ul>
+            <div className="text-xs mt-2 space-y-1">
+              <div>✓ 所有 Hub 連接正常</div>
+              <div>✓ 設備可用性 &gt; 95%</div>
+              <div>✓ 命令成功率 &gt; 98%</div>
+              <div>✓ 無待解決告警</div>
+            </div>
           </div>
         </CardContent>
       </Card>

@@ -1,13 +1,3 @@
-/**
- * 後台主儀表板：/admin/iot/dashboard
- *
- * 統一的 IoT 管理中心
- * - 工程測試 (Engineering Test View)
- * - 控制平台 (Control Platform View)
- * - 展示監控 (Display/Monitor View)
- * 三個視圖可自由切換
- */
-
 'use client'
 
 import { useState } from 'react'
@@ -17,15 +7,15 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from '~/components/ui/card'
-import { Button } from '~/components/ui/button'
-import { Badge } from '~/components/ui/badge'
+} from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '~/components/ui/tabs'
+} from '@/components/ui/tabs'
 import {
   Zap,
   Wifi,
