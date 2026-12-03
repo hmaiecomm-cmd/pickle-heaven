@@ -1,0 +1,15 @@
+<claude-code-hint v="1" type="plugin" value="vercel@claude-plugins-official" />
+  Inspect         https://vercel.com/karajankuo-7123s-projects/pickle-heaven/GZfoEhS8CfRkUnshiQnK4m3QRCNK
+  Production      https://pickle-heaven-gs1jg048i-karajankuo-7123s-projects.vercel.app
+{
+  "status": "error",
+  "reason": "deploy_failed",
+  "message": "Command \"npm run build\" exited with 1",
+  "next": [
+    {
+      "command": "vercel deploy",
+      "when": "retry deploy"
+    }
+  ]
+}
+Error: Command "npm run build" exited with 1
