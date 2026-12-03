@@ -229,7 +229,7 @@ export default function IoTDashboardPage() {
           {venues.map(venue => (
             <Button
               key={venue.id}
-              variant={selectedVenue === venue.id ? 'default' : 'outline'}
+              variant={selectedVenue === venue.id ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => setSelectedVenue(venue.id)}
               disabled={venue.status === 'OFFLINE'}
@@ -257,7 +257,7 @@ export default function IoTDashboardPage() {
                   return (
                     <Button
                       key={channel}
-                      variant={isActive ? 'default' : 'outline'}
+                      variant={isActive ? 'primary' : 'secondary'}
                       size="sm"
                       className="h-10 font-medium text-xs"
                       onClick={() => toggleChannel(deviceId, channel)}
@@ -270,11 +270,11 @@ export default function IoTDashboardPage() {
 
               {/* 命令發送 */}
               <div className="flex gap-2 pt-3 border-t">
-                <Button size="sm" className="flex-1" variant="default">
+                <Button size="sm" className="flex-1" variant="primary">
                   <Zap className="mr-1 h-3 w-3" />
                   發送命令
                 </Button>
-                <Button size="sm" variant="outline" className="flex-1">
+                <Button size="sm" variant="secondary" className="flex-1">
                   重置
                 </Button>
               </div>
@@ -320,7 +320,7 @@ export default function IoTDashboardPage() {
                   </p>
                   <p className="text-xs text-gray-500">{cmd.time}</p>
                 </div>
-                <Badge variant="outline" className="text-green-700">
+                <Badge className="bg-green-100 text-green-800">
                   {cmd.status}
                 </Badge>
               </div>

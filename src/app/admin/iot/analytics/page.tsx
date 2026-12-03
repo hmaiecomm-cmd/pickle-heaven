@@ -106,7 +106,7 @@ export default function IoTAnalyticsPage() {
         </div>
         <div className="flex gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => handleExport('csv')}
             disabled={loading}
@@ -115,7 +115,7 @@ export default function IoTAnalyticsPage() {
             匯出 CSV
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => handleExport('json')}
             disabled={loading}
@@ -136,7 +136,7 @@ export default function IoTAnalyticsPage() {
               <Button
                 key={venue.id}
                 variant={
-                  selectedVenue === venue.id ? 'default' : 'outline'
+                  selectedVenue === venue.id ? 'primary' : 'secondary'
                 }
                 size="sm"
                 onClick={() => setSelectedVenue(venue.id)}
@@ -245,7 +245,7 @@ export default function IoTAnalyticsPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-medium">成功率</span>
-              <Badge variant="default">
+              <Badge className="bg-brand-600 text-white">
                 {stats.commandSuccess.toFixed(1)}%
               </Badge>
             </div>
