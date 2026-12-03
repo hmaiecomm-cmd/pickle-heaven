@@ -56,15 +56,38 @@ describe('Admin Navigation - Product Tier Restructuring (V8.2)', () => {
 
     test('無人營運管理應包含正確的子項目', () => {
       const operations = ADMIN_NAV.find(g => g.key === 'operations')
-      expect(operations?.label).toBe('無人營運管理')
+      expect(operations?.label).toBe('無人營運管理 Pro')
       expect(operations?.section).toBe('pro')
-      expect(operations?.items).toHaveLength(3)
-      expect(operations?.items?.map(i => i.href)).toEqual(['/admin/access', '/admin/devices', '/admin/control'])
+      expect(operations?.items).toHaveLength(5)
+      expect(operations?.items?.map(i => i.href)).toEqual(['/admin/access', '/admin/devices', '/admin/control', '/admin/settings/devices', '/admin/engineer_testmode'])
     })
 
     test('/admin/automation 應映射到 /admin/devices（無人營運管理）', () => {
       expect(ALIAS_PATHS['/admin/automation']).toBe('/admin/devices')
       expect(activeHref('/admin/automation')).toBe('/admin/devices')
+    })
+
+    test('IoT 控制仪表板應已移除', () => {
+      const operations = ADMIN_NAV.find(g => g.key === 'operations')
+      const hasIoTDashboard = operations?.items?.some(i => i.label === 'IoT 控制仪表板')
+      expect(hasIoTDashboard).toBe(false)
+    })
+
+    test('設備串接（工程測試）應存在', () => {
+      const operations = ADMIN_NAV.find(g => g.key === 'operations')
+      const deviceSettings = operations?.items?.find(i => i.label === '設備串接（工程測試）')
+      expect(deviceSettings?.href).toBe('/admin/settings/devices')
+    })
+
+    test('地端 IoT（工程測試）應存在', () => {
+      const operations = ADMIN_NAV.find(g => g.key === 'operations')
+      const engineerTestMode = operations?.items?.find(i => i.label === '地端 IoT（工程測試）')
+      expect(engineerTestMode?.href).toBe('/admin/engineer_testmode')
+    })
+
+    test('/admin/iot 應映射到 /admin/engineer_testmode', () => {
+      expect(ALIAS_PATHS['/admin/iot']).toBe('/admin/engineer_testmode')
+      expect(activeHref('/admin/iot')).toBe('/admin/engineer_testmode')
     })
 
     test('AI 即時監控應包含正確的子項目', () => {
