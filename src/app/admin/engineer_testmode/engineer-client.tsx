@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CommandRecord, EdgeCommand, MediaSessionInfo, TrafficEntry } from '@gh/iot-contract'
 import { HlsPlayer } from '@/components/admin/hls-player'
+import { DeviceControlPanel } from './device-control-panel'
 import { Bench, SCENARIOS, type Overview, type Scenario } from './bench'
 
 type Target = 'LIVE' | 'SIMULATOR'
@@ -14,6 +15,7 @@ interface Venue {
 }
 
 const TABS = [
+  { id: 'control', label: '🎮 設備控制' },
   { id: 'mirror', label: '場館鏡像' },
   { id: 'down', label: '下行參數' },
   { id: 'traffic', label: '上行／下行流量' },
@@ -135,6 +137,7 @@ export function EngineerClient({ venues, configured, gatewayUrl }: { venues: Ven
         ))}
       </div>
 
+      {tab === 'control' && <DeviceControlPanel circuits={ov?.plan?.circuits} overrides={ov?.plan?.overrides} />}
       {tab === 'mirror' && <Mirror ov={ov} post={post} target={target} q={q} />}
       {tab === 'down' && <Downlink ov={ov} q={q} post={post} />}
       {tab === 'traffic' && <Traffic q={q} />}
