@@ -1,6 +1,7 @@
 import { getAdminContext } from '@/lib/admin-auth'
 import { can } from '@/lib/admin-permissions'
 import { redirect } from 'next/navigation'
+import { Forbidden } from '@/components/admin/page-bits'
 import { EditorFullC } from './editor-full-c'
 
 /**
@@ -15,9 +16,8 @@ export const metadata = {
 
 export default async function HomeEditorPage() {
   const ctx = await getAdminContext()
-  if (!ctx || !can(ctx.role, 'settings')) {
-    redirect('/admin/login')
-  }
+  if (!ctx) redirect('/admin/login')
+  if (!can(ctx.role, 'settings')) return <Forbidden />
 
   return <EditorFullC username={ctx.username} />
 }

@@ -269,16 +269,17 @@ export default function IoTDashboardPage() {
                   <h3 className="font-semibold text-gray-900 mb-3">系統整體狀態</h3>
                   <div className="grid gap-3 md:grid-cols-4">
                     {(() => {
-                      const totalVenues = data.overviews.length
-                      const onlineVenues = data.overviews.filter(o => o.active).length
-                      const configuredVenues = data.overviews.filter(o => o.configured).length
-                      const totalCircuits = data.overviews.reduce((sum, o) => sum + Object.keys(o.active?.status?.circuits ?? {}).length, 0)
+                      const overviews = data?.overviews ?? []
+                      const totalVenues = overviews.length
+                      const onlineVenues = overviews.filter(o => o.active).length
+                      const configuredVenues = overviews.filter(o => o.configured).length
+                      const totalCircuits = overviews.reduce((sum, o) => sum + Object.keys(o.active?.status?.circuits ?? {}).length, 0)
 
                       return [
                         { label: '在線場館', value: `${onlineVenues}/${totalVenues}` },
                         { label: '已配置', value: `${configuredVenues}/${totalVenues}` },
                         { label: '總電路數', value: totalCircuits.toString() },
-                        { label: '模式', value: data.overviews.some(o => o.venue.target === 'SIMULATOR') ? 'MIXED' : 'LIVE' },
+                        { label: '模式', value: overviews.some(o => o.venue.target === 'SIMULATOR') ? 'MIXED' : 'LIVE' },
                       ].map((stat, i) => (
                         <div key={i} className="border rounded p-3">
                           <p className="text-xs text-gray-600">{stat.label}</p>
