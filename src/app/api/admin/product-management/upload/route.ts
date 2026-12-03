@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/session'
+import { pagePermission } from '@/lib/admin-auth'
 import { writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
 import { existsSync } from 'fs'
@@ -10,8 +10,7 @@ import { existsSync } from 'fs'
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = await getSessionUser()
-    if (!user || user.role !== 'ADMIN') {
+    if ((await pagePermission('marketing')) === 'forbidden') {
       return NextResponse.json({ error: '無權限' }, { status: 403 })
     }
 

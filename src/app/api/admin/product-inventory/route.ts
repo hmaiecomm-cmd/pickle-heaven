@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/session'
+import { pagePermission } from '@/lib/admin-auth'
 import { prisma } from '@/lib/db'
 
 /**
@@ -8,8 +8,7 @@ import { prisma } from '@/lib/db'
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await getSessionUser()
-    if (!user || (user.role !== 'ADMIN' && user.role !== 'STAFF')) {
+    if ((await pagePermission('marketing')) === 'forbidden') {
       return NextResponse.json({ error: '無權限' }, { status: 403 })
     }
 
@@ -50,8 +49,7 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = await getSessionUser()
-    if (!user || (user.role !== 'ADMIN' && user.role !== 'STAFF')) {
+    if ((await pagePermission('marketing')) === 'forbidden') {
       return NextResponse.json({ error: '無權限' }, { status: 403 })
     }
 

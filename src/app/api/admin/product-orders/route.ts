@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/session'
+import { pagePermission } from '@/lib/admin-auth'
 import { prisma } from '@/lib/db'
 
 /**
@@ -8,8 +8,7 @@ import { prisma } from '@/lib/db'
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await getSessionUser()
-    if (!user || (user.role !== 'ADMIN' && user.role !== 'STAFF')) {
+    if ((await pagePermission('marketing')) === 'forbidden') {
       return NextResponse.json({ error: '無權限' }, { status: 403 })
     }
 
@@ -29,10 +28,10 @@ export async function GET(request: NextRequest) {
     // 搜尋：訂單號、客人名稱、Email
     if (q) {
       where.OR = [
-        { code: { contains: q, mode: 'insensitive' } },
-        { user: { displayName: { contains: q, mode: 'insensitive' } } },
-        { user: { email: { contains: q, mode: 'insensitive' } } },
-        { recipientName: { contains: q, mode: 'insensitive' } },
+        { code: { contains: q } },
+        { user: { displayName: { contains: q } } },
+        { user: { email: { contains: q } } },
+        { recipientName: { contains: q } },
       ]
     }
 
@@ -71,8 +70,7 @@ export async function GET(request: NextRequest) {
  */
 export async function PATCH(request: NextRequest) {
   try {
-    const user = await getSessionUser()
-    if (!user || (user.role !== 'ADMIN' && user.role !== 'STAFF')) {
+    if ((await pagePermission('marketing')) === 'forbidden') {
       return NextResponse.json({ error: '無權限' }, { status: 403 })
     }
 

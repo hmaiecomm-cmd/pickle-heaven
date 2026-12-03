@@ -27,10 +27,11 @@ export default function IoTDashboardPage() {
       try {
         const res = await fetch('/api/admin/iot/dashboard', { cache: 'no-store' })
         const json = await res.json()
-        setData(json)
-        if (json.error) setError(json.message || json.error)
+        setData(json ?? { error: 'NO_DATA', venues: [], overviews: [] })
+        if (json?.error) setError(json.message || json.error)
       } catch (e) {
         setError((e as Error).message)
+        setData({ error: 'FETCH_ERROR', venues: [], overviews: [] })
       } finally {
         setLoading(false)
       }
