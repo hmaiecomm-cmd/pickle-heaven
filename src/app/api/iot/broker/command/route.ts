@@ -4,12 +4,19 @@
  * 統一的設備控制命令接口
  * 前端通過此 API 下達所有設備控制命令（燈光、風扇、門禁等）
  *
- * 此路由會自動選擇 Simulator 或 Real Hub，支持重試與冪等
+ * 完整生命週期管理：
+ * - QUEUED：命令已入隊等待執行
+ * - SENT：命令已發送給 Hub/Simulator
+ * - ACKNOWLEDGED：Hub 已確認收到
+ * - SUCCEEDED：命令執行成功
+ * - FAILED：命令執行失敗
+ * - TIMEOUT：命令執行逾時
+ *
+ * 冪等性：通過 idempotencyKey 避免重複執行
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { iotBroker, BrokerRequest, IoTApiEndpoint } from '~/server/iot-broker'
-import { db } from '~/lib/db'
+import { IoTCommandManager, CommandStatus } from '~/server/iot-command-manager'
 import { validateAuth } from '~/lib/auth'
 import { logger } from '~/lib/logger'
 
@@ -48,97 +55,57 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 4. 檢查冪等 Key（如提供）
-    if (idempotencyKey) {
-      const existing = await db.query.CommandAuditLog.findFirst({
-        where: {
-          responsePayload: { contains: idempotencyKey },
+    if (channels.length === 0) {
+      return NextResponse.json(
+        {
+          error: 'channels array cannot be empty',
         },
-      })
-
-      if (existing) {
-        logger.info('Duplicate command detected', {
-          idempotencyKey,
-          commandId: existing.commandId,
-        })
-        return NextResponse.json(
-          {
-            message: 'Duplicate request (idempotent)',
-            commandId: existing.commandId,
-          },
-          { status: 200 }
-        )
-      }
+        { status: 400 }
+      )
     }
 
-    // 5. 準備 Broker 請求
-    const brokerRequest: BrokerRequest = {
+    // 4. 執行命令（含完整生命週期管理）
+    const result = await IoTCommandManager.executeCommand({
       venueId,
       courtName,
-      endpoint: IoTApiEndpoint.DOASK,
-      payload: {
-        CreateDate: new Date().toISOString().split('T')[0],
-        CreateTime: new Date().toTimeString().split(' ')[0],
-        CourtName: courtName,
-        EquipmentCode: equipmentCode,
-        SequenceNumber: sequenceNumber || Date.now(),
-        Data: channels.map(ch => ({
-          EquipmentName: ch.channel,
-          Value: ch.value,
-        })),
-      },
-      sequenceNumber: sequenceNumber ? BigInt(sequenceNumber) : undefined,
-      timeout: timeout || 10000,
-      maxRetries: maxRetries ?? 3,
-      idempotencyKey,
-    }
-
-    // 6. 執行 Broker 呼叫
-    const startTime = Date.now()
-    const brokerResponse = await iotBroker.execute(brokerRequest)
-    const duration = Date.now() - startTime
-
-    // 7. 記錄命令審計日誌
-    const commandId = `CMD-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-    await db.insert('CommandAuditLog', {
-      id: commandId,
-      venueId,
-      courtName,
-      commandId,
-      circuitId: '', // 待實裝：從 equipmentCode 轉換
       equipmentCode,
-      channel: channels[0]?.channel, // 第一個通道
-      requestedValue: channels[0]?.value,
-      source: 'MANUAL_OVERRIDE', // 待實裝：依據請求來源
-      triggerType: 'MANUAL',
+      channels,
+      sequenceNumber: sequenceNumber ? Number(sequenceNumber) : undefined,
+      timeout,
+      maxRetries,
+      idempotencyKey,
       requestedBy: auth.userId,
-      status: brokerResponse.success ? 'SUCCEEDED' : 'FAILED',
-      errorCode: brokerResponse.errorCode,
-      responsePayload: JSON.stringify(brokerResponse),
-      retryCount: 0, // 待實裝：追蹤實際重試次數
     })
 
-    // 8. 返回結果
+    logger.info('Command completed', {
+      commandId: result.commandId,
+      status: result.status,
+      success: result.success,
+      duration: result.duration,
+    })
+
+    // 5. 返回結果
     return NextResponse.json(
       {
-        success: brokerResponse.success,
-        commandId,
-        status: brokerResponse.status,
-        httpStatus: brokerResponse.httpStatus,
-        errorCode: brokerResponse.errorCode,
-        duration,
-        data: brokerResponse.data,
+        success: result.success,
+        commandId: result.commandId,
+        status: result.status,
+        httpStatus: result.httpStatus,
+        errorCode: result.errorCode,
+        duration: result.duration,
+        data: result.data,
       },
-      { status: brokerResponse.httpStatus }
+      { status: result.httpStatus }
     )
   } catch (error) {
-    logger.error('IoT Broker command failed', {
+    logger.error('IoT command endpoint error', {
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
     })
 
     return NextResponse.json(
       {
+        success: false,
         error: 'Internal server error',
         message: error instanceof Error ? error.message : 'Unknown error',
       },

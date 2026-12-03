@@ -851,6 +851,7 @@ function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string
   const [page, setPage] = React.useState(1)
   const [total, setTotal] = React.useState(0)
   const [selectedOrder, setSelectedOrder] = React.useState<string | null>(null)
+  const [stats, setStats] = React.useState({ totalAmount: 0, pendingCount: 0, paidCount: 0, shippedCount: 0, deliveredCount: 0 })
   const { toast } = useToast()
 
   const loadOrders = React.useCallback(async () => {
@@ -1035,24 +1036,222 @@ function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string
           )}
         </>
       )}
-      {section === 'inbound' && (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6">
-          <h2 className="text-xl font-semibold mb-2">進貨管理</h2>
-          <p className="text-muted">敬請期待...</p>
-        </div>
-      )}
-      {section === 'outbound' && (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6">
-          <h2 className="text-xl font-semibold mb-2">出貨管理</h2>
-          <p className="text-muted">敬請期待...</p>
-        </div>
-      )}
-      {section === 'inventory' && (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6">
-          <h2 className="text-xl font-semibold mb-2">庫存異動紀錄</h2>
-          <p className="text-muted">敬請期待...</p>
-        </div>
-      )}
+      {section === 'inbound' && <InboundTab />}
+      {section === 'outbound' && <OutboundTab />}
+      {section === 'inventory' && <InventoryTab />}
+    </div>
+  )
+}
+
+// 進貨管理標籤頁
+function InboundTab() {
+  const [orders, setOrders] = React.useState<any[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const { toast } = useToast()
+
+  React.useEffect(() => {
+    const loadInbound = async () => {
+      try {
+        const res = await fetch('/api/admin/purchase-orders')
+        if (!res.ok) throw new Error('取得進貨單失敗')
+        const data = await res.json()
+        setOrders(data || [])
+      } catch (err) {
+        toast(err instanceof Error ? err.message : '取得進貨單失敗', 'error')
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadInbound()
+  }, [toast])
+
+  return (
+    <div className="space-y-4">
+      <div className="overflow-x-auto rounded-2xl border border-[#e3e8dc] bg-white">
+        <table className="w-full text-sm">
+          <thead className="border-b border-[#eef1e9] bg-[#fafcf7]">
+            <tr>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">進貨單號</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">供應商</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">商品</th>
+              <th className="px-4 py-3 text-right font-semibold text-[#3d4a40]">金額</th>
+              <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">狀態</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">預期交貨</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#eef1e9]">
+            {loading ? (
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-muted">加載中...</td></tr>
+            ) : orders.length === 0 ? (
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-muted">沒有進貨單</td></tr>
+            ) : (
+              orders.map((order) => (
+                <tr key={order.id} className="hover:bg-[#fafcf7]">
+                  <td className="px-4 py-3 font-mono font-semibold text-[#1f2a22]">{order.code}</td>
+                  <td className="px-4 py-3">{order.supplier?.name || '—'}</td>
+                  <td className="px-4 py-3 text-xs">{order.items?.length || 0} 項商品</td>
+                  <td className="px-4 py-3 text-right font-semibold text-[#1f2a22]">NT${(order.totalAmount || 0).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-center">
+                    <Pill tone={
+                      order.status === 'RECEIVED' ? 'green' :
+                      order.status === 'CANCELLED' ? 'gray' :
+                      order.status === 'PENDING' ? 'amber' : 'blue'
+                    }>
+                      {order.status === 'DRAFT' ? '草稿' :
+                       order.status === 'PENDING' ? '待交貨' :
+                       order.status === 'RECEIVED' ? '已收貨' : '已取消'}
+                    </Pill>
+                  </td>
+                  <td className="px-4 py-3 text-sm">{order.expectedAt ? new Date(order.expectedAt).toLocaleDateString('zh-TW') : '—'}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+// 出貨管理標籤頁
+function OutboundTab() {
+  const [shipments, setShipments] = React.useState<any[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const { toast } = useToast()
+
+  React.useEffect(() => {
+    const loadShipments = async () => {
+      try {
+        const res = await fetch('/api/admin/shipments')
+        if (!res.ok) throw new Error('取得出貨單失敗')
+        const data = await res.json()
+        setShipments(data || [])
+      } catch (err) {
+        toast(err instanceof Error ? err.message : '取得出貨單失敗', 'error')
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadShipments()
+  }, [toast])
+
+  return (
+    <div className="space-y-4">
+      <div className="overflow-x-auto rounded-2xl border border-[#e3e8dc] bg-white">
+        <table className="w-full text-sm">
+          <thead className="border-b border-[#eef1e9] bg-[#fafcf7]">
+            <tr>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">出貨單號</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">訂單</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">收件人</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">物流公司</th>
+              <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">狀態</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">出貨日期</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#eef1e9]">
+            {loading ? (
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-muted">加載中...</td></tr>
+            ) : shipments.length === 0 ? (
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-muted">沒有出貨單</td></tr>
+            ) : (
+              shipments.map((ship) => (
+                <tr key={ship.id} className="hover:bg-[#fafcf7]">
+                  <td className="px-4 py-3 font-mono font-semibold text-[#1f2a22]">{ship.code}</td>
+                  <td className="px-4 py-3 text-sm">{ship.order?.code || '—'}</td>
+                  <td className="px-4 py-3 text-sm">{ship.order?.recipientName || '—'}</td>
+                  <td className="px-4 py-3 text-sm">{ship.shippingCompany || '未指定'}</td>
+                  <td className="px-4 py-3 text-center">
+                    <Pill tone={
+                      ship.status === 'DELIVERED' ? 'green' :
+                      ship.status === 'CANCELLED' ? 'gray' :
+                      ship.status === 'SHIPPED' ? 'blue' : 'amber'
+                    }>
+                      {ship.status === 'PENDING' ? '待出貨' :
+                       ship.status === 'SHIPPED' ? '已出貨' :
+                       ship.status === 'DELIVERED' ? '已送達' :
+                       ship.status === 'RETURNED' ? '已退貨' : '已取消'}
+                    </Pill>
+                  </td>
+                  <td className="px-4 py-3 text-sm">{ship.shippedAt ? new Date(ship.shippedAt).toLocaleDateString('zh-TW') : '—'}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+// 庫存異動紀錄標籤頁
+function InventoryTab() {
+  const [inventories, setInventories] = React.useState<any[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const { toast } = useToast()
+
+  React.useEffect(() => {
+    const loadInventories = async () => {
+      try {
+        const res = await fetch('/api/admin/product-inventory')
+        if (!res.ok) throw new Error('取得庫存失敗')
+        const data = await res.json()
+        setInventories(data || [])
+      } catch (err) {
+        toast(err instanceof Error ? err.message : '取得庫存失敗', 'error')
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadInventories()
+  }, [toast])
+
+  return (
+    <div className="space-y-4">
+      <div className="overflow-x-auto rounded-2xl border border-[#e3e8dc] bg-white">
+        <table className="w-full text-sm">
+          <thead className="border-b border-[#eef1e9] bg-[#fafcf7]">
+            <tr>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">商品名稱</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">SKU</th>
+              <th className="px-4 py-3 text-right font-semibold text-[#3d4a40]">目前庫存</th>
+              <th className="px-4 py-3 text-right font-semibold text-[#3d4a40]">預留庫存</th>
+              <th className="px-4 py-3 text-right font-semibold text-[#3d4a40]">可用庫存</th>
+              <th className="px-4 py-3 text-center font-semibold text-[#3d4a40]">狀態</th>
+              <th className="px-4 py-3 text-left font-semibold text-[#3d4a40]">最後更新</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#eef1e9]">
+            {loading ? (
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-muted">加載中...</td></tr>
+            ) : inventories.length === 0 ? (
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-muted">沒有庫存記錄</td></tr>
+            ) : (
+              inventories.map((inv) => (
+                <tr key={inv.id} className="hover:bg-[#fafcf7]">
+                  <td className="px-4 py-3 font-medium text-[#1f2a22]">{inv.productName}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-muted">{inv.sku}</td>
+                  <td className="px-4 py-3 text-right font-semibold">{inv.currentQuantity}</td>
+                  <td className="px-4 py-3 text-right text-amber-600 font-semibold">{inv.reservedQuantity}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-green-600">{inv.availableQuantity}</td>
+                  <td className="px-4 py-3 text-center">
+                    <Pill tone={
+                      inv.status === 'ACTIVE' ? 'green' :
+                      inv.status === 'LOW_STOCK' ? 'amber' :
+                      inv.status === 'SOLD_OUT' ? 'red' : 'gray'
+                    }>
+                      {inv.status === 'ACTIVE' ? '上架' :
+                       inv.status === 'LOW_STOCK' ? '庫存不足' :
+                       inv.status === 'SOLD_OUT' ? '已售完' : '下架'}
+                    </Pill>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-muted">{new Date(inv.lastModified).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
