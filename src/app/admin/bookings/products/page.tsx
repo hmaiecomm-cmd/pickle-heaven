@@ -1,14 +1,15 @@
-import { NotOpen } from '@/components/admin/page-bits'
-
-export const metadata = { title: '商品訂單' }
-
-export default function ProductOrdersPage() {
+export default function ProductsOrderPage() {
   return (
-    <NotOpen
-      title="商品訂單"
-      reason="系統目前沒有商城：沒有商品、庫存、購物與出貨資料，因此沒有商品訂單可以顯示。"
-      needs={['建立商品與庫存資料', '前台商品購買與付款流程', '出貨或現場取貨狀態']}
-      links={[{ href: '/admin/bookings', label: '訂場與活動訂單' }]}
-    />
+    <div className="flex-1 overflow-y-auto">
+      <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold">商品訂單</h1>
+          <p className="text-muted">管理客戶商品訂單</p>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-6">
+          <p className="text-muted">敬請期待...</p>
+        </div>
+      </div>
+    </div>
   )
 }

@@ -204,13 +204,6 @@ enum VoucherType {
   PERCENT // 折扣百分比（90 = 9 折）
 }
 
-enum ProductCategory {
-  RACKET // 球拍
-  APPAREL // 服飾
-  BALLS // 球類
-  ACCESSORIES // 配件
-}
-
 enum ProductOrderStatus {
   PENDING // 待付款
   PAID // 已付款
@@ -3059,15 +3052,18 @@ model HomePageVersion {
 /// 商品
 model Product {
   id                String          @id @default(cuid())
+  code              String          @unique
   venueId           String
   sku               String          @unique
+  categoryId        String
   name              String
-  category          ProductCategory
   description       String?
   imageUrl          String?
   price             Int // 新台幣整數元
+  msrp              Int?
   /// 商品上架狀態
   published         Boolean         @default(false)
+  visible           Boolean         @default(false)
   /// 商品狀態：ACTIVE（上架中）、INACTIVE（下架中）、LOW_STOCK（庫存不足）、SOLD_OUT（已售完）
   status            String          @default("INACTIVE") // ACTIVE, INACTIVE, LOW_STOCK, SOLD_OUT
   /// 低庫存警告閾值
@@ -3077,15 +3073,17 @@ model Product {
   updatedAt DateTime @updatedAt
 
   venue         Venue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  category      ProductCategory     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   inventory     ProductInventory?
   orderItems    ProductOrderItem[]
   cartItems     CartProduct[]
   purchaseItems PurchaseOrderItem[]
   shipmentItems ShipmentItem[]
   suppliers     ProductSupplier[]
+  images        ProductImage[]      @relation("ProductImages")
 
   @@index([venueId])
-  @@index([category])
+  @@index([categoryId])
   @@index([published])
   @@index([status])
 }
@@ -3607,4 +3605,80 @@ model ProductSupplier {
   @@unique([productId, supplierId])
   @@index([productId])
   @@index([supplierId])
+}
+
+// ============ 商品管理系統（新增 2026-12-03）============
+
+model ProductCategory {
+  id        String   @id @default(cuid())
+  name      String
+  description String?
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  venueId   String
+  createdAt DateTime @default(now())
+  products  Product[]
+  @@index([venueId])
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  url       String
+  isCover   Boolean  @default(false)
+  sortOrder Int      @default(0)
+  product   Product  @relation("ProductImages", fields: [productId], references: [id], onDelete: Cascade)
+  @@index([productId])
+}
+
+model InventoryAdjustment {
+  id        String   @id @default(cuid())
+  productId String
+  quantity  Int
+  reason    String
+  createdBy String
+  createdAt DateTime @default(now())
+  @@index([productId])
+}
+
+model InboundOrder {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  venueId   String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  items     InboundItem[]
+  @@index([venueId])
+  @@index([status])
+}
+
+model InboundItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  order     InboundOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OutboundOrder {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  venueId   String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  items     OutboundItem[]
+  @@index([venueId])
+  @@index([status])
+}
+
+model OutboundItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  order     OutboundOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  @@index([orderId])
+  @@index([productId])
 }

@@ -54,7 +54,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: '管理者設定', href: '/admin/settings/staff', permission: 'staff' },
       { label: '球館基本資料', href: '/admin/settings', permission: 'settings', exact: true },
       { label: '官網頁面管理', href: '/admin/home', permission: 'settings' },
-      { label: '商城商品上架', href: '/admin/product-management', permission: 'settings' },
       { label: '進貨管理', href: '/admin/inventory/inbound', permission: 'settings' },
       { label: '出貨管理', href: '/admin/inventory/outbound', permission: 'settings' },
       { label: '平台訂購', href: '/admin/settings/subscription', permission: 'settings' },
@@ -73,6 +72,21 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: '場地設定', href: '/admin/courts', permission: 'courts' },
       { label: '維護與封場', href: '/admin/maintenance', permission: 'courts' },
       { label: '訂單紀錄', href: '/admin/bookings', permission: 'bookings' },
+    ],
+  },
+  {
+    key: 'products',
+    label: '商品管理',
+    icon: 'orders',
+    section: 'plus',
+    items: [
+      { label: '商品上架', href: '/admin/products', permission: 'marketing' },
+      { label: '商品分類設定', href: '/admin/products/categories', permission: 'marketing', notOpen: true },
+      { label: '商品訂單', href: '/admin/bookings/products', permission: 'marketing', exact: true },
+      { label: '進貨管理', href: '/admin/bookings/products/inbound', permission: 'marketing', notOpen: true },
+      { label: '出貨管理', href: '/admin/bookings/products/outbound', permission: 'marketing', notOpen: true },
+      { label: '庫存異動紀錄', href: '/admin/bookings/products/inventory', permission: 'marketing', notOpen: true },
+      { label: '商城活動設定', href: '/admin/bookings/products/activities', permission: 'marketing', notOpen: true },
     ],
   },
   {
@@ -159,6 +173,7 @@ export const ALIAS_PATHS: Record<string, string> = {
   // 訂單紀錄相關別名 - 全部歸到 /admin/bookings（預約與訂單下的訂單紀錄）
   '/admin/bookings/products': '/admin/bookings',
   '/admin/product-orders': '/admin/bookings',
+  '/admin/product-management': '/admin/bookings?tab=product-management',
   // 財務相關別名 - 全部歸到 /admin/finance
   '/admin/finance/payments': '/admin/finance',
   '/admin/refunds': '/admin/finance',
