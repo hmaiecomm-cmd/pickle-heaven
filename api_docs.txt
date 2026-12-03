@@ -1,0 +1,442 @@
+=== bookinfo_API_規格書_v1.1.docx ===
+API  /  INTERFACE SPECIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━
+場地預約資訊查詢 API 規格書
+BOOK INFORMATION API
+/bookinfo
+TECHNICAL DOCUMENTATION  •  REVIEW EDITION
+文件版本  v1.1  |  2026-11-22
+
+━━━━━━━━━━━━━━━━━━━━━━━━
+場地預約資訊查詢 API 規格書
+Book Information API  ·  /bookinfo
+1. API 概述
+查詢指定場地預約資訊；實際查詢範圍與篩選條件尚未確認。
+2. Request 請求規格
+2.1 欄位定義
+2.2 Request JSON 範例
+{
+  "CreateDate": "2026-11-22",
+  "CreateTime": "16:39:40",
+  "CourtName": "新店 001",
+  "SequenceNumber": 1795336780046
+}
+3. Response 回應規格
+3.1 頂層欄位
+3.2 DataArray 元素欄位
+3.3 Response JSON 範例
+{
+  "CreateDate": "2026-11-22",
+  "CreateTime": "16:39:40",
+  "CurrentTime": 1795336780048,
+  "CourtName": "新店 001",
+  "Status": "Success",
+  "SequenceNumber": 1795336780046,
+  "DataArrayCnt": 1,
+  "DataArray": [
+    {
+      "CourtName": "新店 001",
+      "CardCode": "0810",
+      "ReservationDate": "2026-11-22",
+      "ReservationTime": "16:39:40",
+      "ReservationDuration": 60
+    }
+  ]
+}
+4. 狀態與錯誤處理
+
+5. 呼叫範例
+curl -X POST "http://127.0.0.1:2000/bookinfo" \
+  -H "Content-Type: application/json" \
+  --max-time 10 \
+  -d '{"CreateDate":"2026-11-22","CreateTime":"16:39:40","CourtName":"新店 001","SequenceNumber":1795336780046}'
+附錄 A. 版本紀錄
+
+=== doask_API_規格書_v1.1.docx ===
+API  /  INTERFACE SPECIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━
+設備通道控制 API 規格書
+DEVICE CONTROL API
+/doask
+TECHNICAL DOCUMENTATION  •  REVIEW EDITION
+文件版本  v1.1  |  2026-11-22
+
+━━━━━━━━━━━━━━━━━━━━━━━━
+設備通道控制 API 規格書
+Device Control API  ·  /doask
+1. API 概述
+提交指定設備通道控制數值，並取得通道狀態回應。
+2. Request 請求規格
+2.1 欄位定義
+2.2 Data 元素欄位
+
+2.3 Request JSON 範例
+{
+  "CreateDate": "2026-11-22",
+  "CreateTime": "16:26:59",
+  "CourtName": "新店 001",
+  "EquipmentCode": "Device-01",
+  "SequenceNumber": 1795336019503,
+  "Data": [
+    {
+      "EquipmentName": "CH_0",
+      "Value": 1
+    },
+    {
+      "EquipmentName": "CH_1",
+      "Value": 1
+    }
+  ]
+}
+3. Response 回應規格
+3.1 頂層欄位
+3.2 DataArray 元素欄位
+3.3 Response JSON 範例
+{
+  "CreateDate": "2026-11-22",
+  "CreateTime": "16:26:59",
+  "CurrentTime": 1795336019509,
+  "CourtName": "新店 001",
+  "EquipmentCode": "Device-01",
+  "ErrorCode": 0,
+  "Status": "Success",
+  "SequenceNumber": 1795336019503,
+  "DataArray": [
+    {
+      "EquipmentName": "CH_0",
+      "EquipmentTag": "CH_0",
+      "Status": "ON",
+      "Value": 1,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_1",
+      "EquipmentTag": "CH_1",
+      "Status": "ON",
+      "Value": 1,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_2",
+      "EquipmentTag": "CH_2",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_3",
+      "EquipmentTag": "CH_3",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_4",
+      "EquipmentTag": "CH_4",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_5",
+      "EquipmentTag": "CH_5",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_6",
+      "EquipmentTag": "CH_6",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_7",
+      "EquipmentTag": "CH_7",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_8",
+      "EquipmentTag": "CH_8",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_9",
+      "EquipmentTag": "CH_9",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_10",
+      "EquipmentTag": "CH_10",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_11",
+      "EquipmentTag": "CH_11",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_12",
+      "EquipmentTag": "CH_12",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_13",
+      "EquipmentTag": "CH_13",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_14",
+      "EquipmentTag": "CH_14",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    },
+    {
+      "EquipmentName": "CH_15",
+      "EquipmentTag": "CH_15",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795336019509
+    }
+  ]
+}
+4. 狀態與錯誤處理
+5. 呼叫範例
+curl -X POST "http://127.0.0.1:2000/doask" \
+  -H "Content-Type: application/json" \
+  --max-time 10 \
+  -d '{"CreateDate":"2026-11-22","CreateTime":"16:26:59","CourtName":"新店001","EquipmentCode":"Device-01","SequenceNumber":1795336019503,"Data":[{"EquipmentName":"CH_0","Value":1},{"EquipmentName":"CH_1","Value":1}]}'
+
+附錄 A. 版本紀錄
+
+Review 確認事項（v1.2 更新）
+本節依 2026-11-22 使用者提供之確認結果更新；與前文「待確認」敘述牴觸時，以本節已確認項目為準。未獲確認的細節仍保留待確認。
+HTTP 方法與格式｜四個 API 均使用 POST；Content-Type 為 application/json。
+時間欄位｜SequenceNumber、CurrentTime 為 Unix Epoch 毫秒數值；JavaScript 可使用 new Date().getTime() 取得目前毫秒時間戳。
+業務狀態｜Status = Success 表示業務成功；Status = FAIL 表示失敗（使用者說明：讀取裝置有問題）。
+HTTP 與業務錯誤｜HTTP Code 採標準 HTTP 回應；ErrorCode 為業務狀態碼。ErrorCode 完整對照表及 FAIL 回應結構尚未提供。
+DataArray｜回應 DataArray 固定為 16 筆。
+設備動作｜Status = Success 表示設備實體動作成功；FAIL 代表失敗。
+待確認｜部分通道更新、失敗時設備狀態與重試冪等規則尚未確認。
+尚待補充的正式契約資訊
+SequenceNumber 的唯一性及重複請求去重規則；完整 ErrorCode 對照表；FAIL 的 JSON 範例及 HTTP 狀態對應；認證與授權規範。
+=== dostatus_API_規格書_v1.1.docx ===
+API  /  INTERFACE SPECIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━
+設備通道狀態查詢 API 規格書
+DEVICE STATUS API
+/dostatus
+TECHNICAL DOCUMENTATION  •  REVIEW EDITION
+文件版本  v1.1  |  2026-11-22
+
+━━━━━━━━━━━━━━━━━━━━━━━━
+設備通道狀態查詢 API 規格書
+Device Status Query API  ·  /dostatus
+1. API 概述
+查詢指定場域及設備的通道狀態、數值與最後更新時間。
+2. Request 請求規格
+2.1 欄位定義
+2.2 Request JSON 範例
+{
+  "CreateDate": "2026-11-22",
+  "CreateTime": "16:10:15",
+  "CourtName": "新店 001",
+  "EquipmentCode": "Device-01",
+  "SequenceNumber": 1795335015992
+}
+3. Response 回應規格
+3.1 頂層欄位
+3.2 DataArray 元素欄位
+3.3 Response JSON 範例
+以下僅為原始文件可完整佐證的 CH_0～CH_2 節錄，不是完整 16 筆回應。
+{
+  "CreateDate": "2026-11-22",
+  "CreateTime": "16:10:15",
+  "CurrentTime": 1795335015995,
+  "CourtName": "新店 001",
+  "EquipmentCode": "Device-01",
+  "Status": "Success",
+  "ErrorCode": 0,
+  "SequenceNumber": 1795335015992,
+  "DataArray": [
+    {
+      "EquipmentName": "CH_0",
+      "EquipmentTag": "CH_0",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_1",
+      "EquipmentTag": "CH_1",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_2",
+      "EquipmentTag": "CH_2",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+ {
+      "EquipmentName": "CH_3",
+      "EquipmentTag": "CH_3",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_4",
+      "EquipmentTag": "CH_4",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_5",
+      "EquipmentTag": "CH_5",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_6",
+      "EquipmentTag": "CH_6",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_7",
+      "EquipmentTag": "CH_7",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_8",
+      "EquipmentTag": "CH_8",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_9",
+      "EquipmentTag": "CH_9",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_10",
+      "EquipmentTag": "CH_10",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_11",
+      "EquipmentTag": "CH_11",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_12",
+      "EquipmentTag": "CH_12",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_13",
+      "EquipmentTag": "CH_13",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_14",
+      "EquipmentTag": "CH_14",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    },
+    {
+      "EquipmentName": "CH_15",
+      "EquipmentTag": "CH_15",
+      "Status": "OFF",
+      "Value": 0,
+      "UpdatedTime": 1795335015995
+    }
+  ]
+}
+4. 狀態與錯誤處理
+5. 呼叫範例
+curl -X POST "http://127.0.0.1:2000/dostatus" \
+  -H "Content-Type: application/json" \
+  --max-time 10 \
+  -d '{"CreateDate":"2026-11-22","CreateTime":"16:10:15","CourtName":"新店001","EquipmentCode":"Device-01","SequenceNumber":1795335015992}'
+附錄 A. 版本紀錄
+
+=== heartbeat_API_規格書_v1.1.docx ===
+API  /  INTERFACE SPECIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━
+心跳回報 API 規格書
+HEARTBEAT API
+/heartbeat
+TECHNICAL DOCUMENTATION  •  REVIEW EDITION
+文件版本  v1.1  |  2026-11-22
+
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━
+心跳回報 API 規格書
+Heartbeat API  ·  /heartbeat
+1. API 概述
+定期回報場地或設備心跳，並接收伺服器處理結果與時間資訊。
+2. Request 請求規格
+2.1 欄位定義
+2.2 Request JSON 範例
+{
+  "CreateDate": "2026-11-22",
+  "CreateTime": "16:59:47",
+  "CourtName": "新店 001",
+  "SequenceNumber": 1795337987488
+}
+3. Response 回應規格
+3.1 頂層欄位
+3.2 Response JSON 範例
+{
+  "CreateDate": "2026-11-22",
+  "CreateTime": "16:59:47",
+  "CurrentTime": 1795337987491,
+  "CourtName": "新店 001",
+  "Status": "Success",
+  "SequenceNumber": 1795337987488
+}
+4. 狀態與錯誤處理
+5. 呼叫範例
+curl -X POST "http://127.0.0.1:2000/heartbeat" \
+  -H "Content-Type: application/json" \
+  --max-time 10 \
+  -d '{"CreateDate":"2026-11-22","CreateTime":"16:59:47","CourtName":"新店001","SequenceNumber":1795337987488}'
+附錄 A. 版本紀錄

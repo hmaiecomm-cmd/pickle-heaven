@@ -2,14 +2,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCallback } from 'react'
 
-type Sample = { title: string; tag: string; duration: string; text: string; kind: 'voice' | 'music' }
+type Sample = { title: string; tag: string; duration: string; text: string; kind: 'voice' | 'music'; audio?: string }
 type Group = { key: string; icon: string; title: string; desc: string; samples: Sample[] }
 
-const voice = (title: string, tag: string, duration: string, text: string): Sample => ({ title, tag, duration, text, kind: 'voice' })
+const voice = (title: string, tag: string, duration: string, text: string, audio?: string): Sample => ({ title, tag, duration, text, kind: 'voice', audio })
 const music = (title: string, tag: string, duration: string, text: string): Sample => ({ title, tag, duration, text, kind: 'music' })
 const groups: Group[] = [
-  { key: 'welcome', icon: '✦', title: '預約到場歡迎', desc: '客人抵達、掃碼入場或預約開始時播放', samples: [
-    voice('親切迎賓', '標準', '00:18', '您好，歡迎來到顧好智慧場館。您的預約已準備就緒，祝您今天運動愉快！'), voice('活力開場', '活力', '00:15', '嗨，歡迎入場！今天的好狀態，從現在開始。祝您有一段精彩又盡興的時光！'), voice('VIP 專屬', '尊榮', '00:21', '親愛的貴賓，歡迎蒞臨。專屬場地已為您備妥，讓我們為您開啟一段舒適的專屬體驗。'), voice('自然問候', '真人感', '00:19', '嗨，歡迎你來。場地已經準備好了，請慢慢享受今天的運動時光。'), voice('家庭友善', '親子', '00:17', '歡迎來到顧好，祝你和家人今天玩得開心、運動愉快。'), voice('晚間迎賓', '夜間', '00:20', '晚上好，歡迎入場。燈光與場地都已為你準備完成，祝你有個舒服的夜晚。'),
+  { key: 'welcome', icon: '✦', title: '預約到場歡迎', desc: '不分日間與夜間，預約到場時播放同一組歡迎語音', samples: [
+    voice('親切迎賓', '自然', '00:18', '您好，歡迎來到大新店森林匹克球。您的預約已準備就緒，祝您今天運動愉快！'), voice('活力開場', '活力', '00:15', '嗨，歡迎入場！今天的好狀態，從現在開始，祝您有一段精彩又盡興的時光！'), voice('尊榮接待', '尊榮', '00:21', '親愛的貴賓，歡迎蒞臨。專屬場地已為您準備完成，祝您享受今天的運動時光。'), voice('輕鬆自然', '真人感', '00:17', '嗨，歡迎你來，場地已經準備好了，請放鬆心情，慢慢享受今天的匹克球。'), voice('球友問候', '社群感', '00:18', '歡迎來到大新店森林匹克球，球友們都準備好了，祝大家今天打出好球、玩得開心！'), voice('品牌溫度', '品牌', '00:20', '歡迎來到大新店森林匹克球，讓每一次揮拍，都成為值得記住的美好時光。'), voice('簡潔清楚', '簡短', '00:12', '歡迎蒞臨大新店森林匹克球，您的預約已準備完成，祝您運動愉快。'), voice('熱情相迎', '熱情', '00:19', '歡迎來到大新店森林匹克球！今天就從一個微笑和一場好球開始，祝您玩得盡興！'),
   ] },
   { key: 'party', icon: '◈', title: '活動派對電音', desc: '賽事、派對、品牌活動的高能量背景音樂', samples: [
     music('Neon Pulse', 'EDM', '03:42', '重拍四四拍｜128 BPM｜合成器主旋律｜適合開場與高潮段落'), music('Courtside Rush', 'Future bass', '04:08', '低頻推進｜140 BPM｜明亮銅管採樣｜適合團體活動與頒獎'), music('Golden Hour Mix', 'House', '05:12', '溫暖律動｜118 BPM｜輕盈人聲切片｜適合傍晚派對與社交'), music('Purple Spark', 'Electro', '03:36', '閃耀合成器｜124 BPM｜適合品牌活動與燈光秀'), music('Jump Together', 'Dance pop', '04:20', '明亮鼓組｜126 BPM｜適合群體互動與賽事中場'), music('Final Whistle', 'Stadium', '02:58', '大型場館鼓點｜132 BPM｜適合決賽、頒獎與壓軸'),
@@ -26,14 +26,78 @@ export default function AmbiencePage() {
   const [theme, setTheme] = useState<'aurora' | 'studio' | 'arena'>('aurora')
   const [active, setActive] = useState('welcome')
   const [playing, setPlaying] = useState('')
-  const [selected, setSelected] = useState('親切迎賓')
+  const [selected, setSelected] = useState<Record<string, string>>({ welcome: '親切迎賓' })
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('ambience-flow-v1')
+      if (saved) {
+        const choices: Record<string, string> = JSON.parse(saved)
+        if (choices.music?.startsWith('第二階段派對電音 · ')) {
+          delete choices.music
+          localStorage.setItem('ambience-flow-v1', JSON.stringify(choices))
+        }
+        setSelected(choices)
+      }
+    } catch {}
+  }, [])
   const timer = useRef<number | null>(null)
   const audio = useRef<AudioContext | null>(null)
-  const group = groups.find((g) => g.key === active) ?? groups[0]
   const stop = useCallback(() => { if (timer.current) window.clearTimeout(timer.current); timer.current = null; audio.current?.close(); audio.current = null; window.speechSynthesis?.cancel(); setPlaying('') }, [])
   useEffect(() => () => stop(), [stop])
+  useEffect(() => {
+    const handleAudioCard = (event: MouseEvent) => {
+      const target = event.target as HTMLElement
+      const button = target.closest('button')
+      const card = target.closest('article')
+      const audioFile = card?.textContent?.includes('親切迎賓') ? '/audio/welcome-kind.mp3' : card?.textContent?.includes('活力開場') ? '/audio/welcome-energy.mp3' : card?.textContent?.includes('尊榮接待') ? '/audio/welcome-vip.mp3' : card?.textContent?.includes('球友問候') ? '/audio/welcome-friends.mp3' : card?.textContent?.includes('品牌溫度') ? '/audio/welcome-brand.mp3' : card?.textContent?.includes('簡潔清楚') ? '/audio/welcome-clear.mp3' : card?.textContent?.includes('熱情相迎') ? '/audio/welcome-warm.mp3' : card?.textContent?.includes('輕鬆自然') ? '/audio/welcome-relaxed.mp3' : null
+      const audioTitle = card?.textContent?.includes('親切迎賓') ? '親切迎賓' : card?.textContent?.includes('活力開場') ? '活力開場' : card?.textContent?.includes('尊榮接待') ? '尊榮接待' : card?.textContent?.includes('球友問候') ? '球友問候' : card?.textContent?.includes('品牌溫度') ? '品牌溫度' : card?.textContent?.includes('簡潔清楚') ? '簡潔清楚' : card?.textContent?.includes('熱情相迎') ? '熱情相迎' : card?.textContent?.includes('輕鬆自然') ? '輕鬆自然' : ''
+      if (button?.textContent?.includes('試聽語音') && audioFile) {
+        event.preventDefault()
+        event.stopPropagation()
+        stop()
+        const audio = new Audio(audioFile)
+        audio.onended = () => setPlaying('')
+        audio.play().catch(() => setPlaying(''))
+        setPlaying(audioTitle)
+      }
+    }
+    document.addEventListener('click', handleAudioCard, true)
+    return () => document.removeEventListener('click', handleAudioCard, true)
+  }, [stop])
   const playMusic = (sample: Sample) => { stop(); setPlaying(sample.title); const ctx = new AudioContext(); audio.current = ctx; const gain = ctx.createGain(); gain.gain.value = .08; gain.connect(ctx.destination); const notes = [220, 277, 330, 440, 330, 277]; let i = 0; const tick = () => { const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = notes[i++ % notes.length]; osc.connect(gain); osc.start(); osc.stop(ctx.currentTime + .28); if (i < 18) timer.current = window.setTimeout(tick, 320); else timer.current = window.setTimeout(stop, 500) }; tick() }
   const preview = (sample: Sample) => { if (playing === sample.title) return stop(); if (sample.kind === 'music') return playMusic(sample); stop(); setPlaying(sample.title); const voices = window.speechSynthesis.getVoices(); const zh = voices.find((v) => /zh[-_]TW|Chinese|Taiwan/i.test(v.lang + ' ' + v.name)) || voices.find((v) => /^zh/i.test(v.lang)); const utterance = new SpeechSynthesisUtterance(sample.text); utterance.lang = 'zh-TW'; if (zh) utterance.voice = zh; utterance.rate = .86; utterance.pitch = 1.04; utterance.volume = .92; utterance.onend = () => setPlaying(''); window.speechSynthesis.speak(utterance) }
 
-  return <main className={`ambience-shell theme-${theme}`}><div className="ambience-topbar"><div className="brand-mark"><span>◒</span><div><b>顧好</b><small>智慧場館控制台</small></div></div><div className="top-actions"><span className="status-dot" /> 音訊系統已連線 <div className="avatar">H</div></div></div><section className="hero"><div className="eyebrow">AI 情境營造　/　VOICE & AMBIENCE</div><h1>語音廣播<span>與</span>音樂暖場</h1><p>讓每一次入場、活動與離場，都有自然、溫柔、恰到好處的聲音體驗。</p><div className="hero-actions"><button className="primary-btn" onClick={() => document.getElementById('sample-library')?.scrollIntoView({ behavior: 'smooth' })}>開始挑選范本　↘</button><button className="ghost-btn">查看播放規則　→</button></div><div className="hero-metrics"><div><b>06</b><span>廣播情境</span></div><div><b>36</b><span>可用范本</span></div><div><b>24/7</b><span>自動觸發</span></div></div></section><section className="theme-picker"><div><div className="section-kicker">01　先選擇介面風格</div><h2>三種控制台樣式</h2></div><div className="theme-cards">{[['aurora','極光控制台','深色科技感，適合營運中控台'],['studio','暖白錄音室','溫暖留白，適合品牌與門市'],['arena','賽事能量場','高對比高能量，適合活動場館']].map((t) => <button key={t[0]} className={`theme-card ${theme === t[0] ? 'chosen' : ''}`} onClick={() => setTheme(t[0] as typeof theme)}><span className={`theme-preview ${t[0]}`}><i /><i /><i /></span><span><b>{t[1]}</b><small>{t[2]}</small></span>{theme === t[0] && <em>✓</em>}</button>)}</div></section><section className="library" id="sample-library"><div className="library-head"><div><div className="section-kicker">02　范本資料庫</div><h2>選一段，先試聽看看</h2><p>{group.desc}。語音採柔和真人感設定，音樂可直接播放節奏預覽。</p></div><div className="license-note">♫　商業公播權：待確認　<span>查看整合說明 →</span></div></div><div className="category-tabs">{groups.map((g) => <button className={active === g.key ? 'active' : ''} key={g.key} onClick={() => setActive(g.key)}><span>{g.icon}</span>{g.title}</button>)}</div><div className="sample-grid">{group.samples.map((sample, i) => <article className={`sample-card ${selected === sample.title ? 'selected' : ''}`} key={sample.title}><div className="sample-top"><span className="sample-icon">{group.icon}</span><span className="sample-index">0{i + 1}</span></div><div className="sample-title"><h3>{sample.title}</h3><span>{sample.tag}</span></div><p>{sample.text}</p><div className="sample-footer"><button className="play-btn" onClick={() => preview(sample)}>{playing === sample.title ? '❚❚ 停止' : sample.kind === 'music' ? '▶ 播放音樂' : '◉ 試聽語音'}</button><span>{sample.duration}</span><button className="choose-btn" onClick={() => setSelected(sample.title)}>{selected === sample.title ? '已選用 ✓' : '選用'}</button></div></article>)}</div></section><section className="automation"><div><div className="section-kicker">03　播放邏輯</div><h2>依時間、預約與事件觸發</h2><p>把聲音范本接到場館日常，讓系統自動在對的時機播放。</p></div><div className="flow"><div>◷<b>時間</b><small>整點、開關場</small></div><div>▣<b>預約</b><small>到場、開始、結束</small></div><div>!<b>事件</b><small>異常、設備、活動</small></div><div className="flow-result">♫<b>自動播放</b><small>喇叭與播放器</small></div></div></section><footer className="ambience-footer"><span>顧好智慧場館　·　聲音體驗設定</span><button className="save-btn">儲存目前選擇　→</button></footer></main>
+
+  function choose(slot: string, title: string) {
+    const updated = { ...selected, [slot]: title }
+    setSelected(updated)
+    try { localStorage.setItem('ambience-flow-v1', JSON.stringify(updated)) } catch {}
+  }
+
+  return <main className={`ambience-shell theme-${theme}`}><div className="ambience-topbar"><div className="brand-mark"><span>◒</span><div><b>大新店森林匹克球</b><small>智慧場館控制台</small></div></div><div className="top-actions"><span className="status-dot" /> 本機試聽 <div className="avatar">H</div></div></div><section className="hero"><div className="eyebrow">AI 情境營造　/　VOICE & AMBIENCE</div><h1>語音廣播<span>與</span>音樂暖場</h1><p>讓每一次入場、活動與離場，都有自然、溫柔、恰到好處的聲音體驗。</p><div className="hero-actions"><button className="primary-btn" onClick={() => document.getElementById('sample-library')?.scrollIntoView({ behavior: 'smooth' })}>開始挑選范本　↘</button></div></section><section className="theme-picker"><div><div className="section-kicker">01　先選擇介面風格</div><h2>三種控制台樣式</h2></div><div className="theme-cards">{[['aurora','極光控制台','深色科技感，適合營運中控台'],['studio','暖白錄音室','溫暖留白，適合品牌與門市'],['arena','賽事能量場','高對比高能量，適合活動場館']].map((t) => <button key={t[0]} className={`theme-card ${theme === t[0] ? 'chosen' : ''}`} onClick={() => setTheme(t[0] as typeof theme)}><span className={`theme-preview ${t[0]}`}><i /><i /><i /></span><span><b>{t[1]}</b><small>{t[2]}</small></span>{theme === t[0] && <em>✓</em>}</button>)}</div></section>
+    <section className="library" id="sample-library">
+      <h2>三階段播放設定</h2>
+      {[
+        { slot: 'welcome', title: '1. 預約到場歡迎', keys: ['welcome'] },
+        { slot: 'music', title: '2. 音樂排程', keys: ['party', 'warmup'] },
+        { slot: 'hourly', title: '3. 整點提醒', keys: ['hourly'] },
+        { slot: 'manual', title: '額外控制', keys: ['closing', 'anomaly'] },
+      ].map(({ slot, title, keys }) => {
+        const manual = slot === 'manual'
+        const visible = keys.includes(active)
+        const group = groups.find((item) => item.key === active) ?? groups[0]
+        return <section key={slot} className="ambience-stage">
+          <h3>{title}</h3>
+          {!manual && <p>目前選用：{selected[slot] || '尚未選用'}</p>}
+          <div className="category-tabs ambience-stage-buttons">
+            {keys.map((key) => <button key={key} type="button" className={active === key ? 'active' : ''} aria-expanded={active === key} onClick={() => { stop(); setActive(active === key ? '' : key) }}>
+              {groups.find((item) => item.key === key)?.title}
+            </button>)}
+          </div>
+          {visible && <div className="sample-grid">{group.samples.map((sample, i) => <article className={`sample-card ${selected[slot] === sample.title ? 'selected' : ''}`} key={sample.title}><div className="sample-top"><span className="sample-icon">{group.icon}</span><span className="sample-index">0{i + 1}</span></div><div className="sample-title"><h3>{sample.title}</h3><span>{sample.tag}</span></div><p>{sample.text}</p><div className="sample-footer"><button className="play-btn" onClick={() => preview(sample)}>{playing === sample.title ? '❚❚ 停止' : sample.kind === 'music' ? '▶ 播放音樂' : '◉ 試聽語音'}</button><span>{sample.duration}</span>{!manual && <button className="choose-btn" onClick={() => choose(slot, sample.title)}>{selected[slot] === sample.title ? '已選用 ✓' : '選用'}</button>}</div></article>)}</div>}
+        </section>
+      })}
+      <p>選擇會儲存在此瀏覽器。播放按鈕用於本機試聽。</p>
+    </section>
+  </main>
 }

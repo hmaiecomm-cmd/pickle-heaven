@@ -17,7 +17,10 @@ type Product = {
   stock: number
   createdAt: string
   description?: string
+  imageUrl?: string
 }
+
+const emptyForm = { id: '', name: '', sku: '', category: 'RACKET', description: '', imageUrl: '', price: '', published: false }
 
 const CATEGORY_LABEL: Record<string, string> = {
   RACKET: '球拍',
@@ -30,6 +33,9 @@ export function ProductManagementClient() {
   const [products, setProducts] = React.useState<Product[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [form, setForm] = React.useState<typeof emptyForm | null>(null)
+  const [busy, setBusy] = React.useState(false)
+  const [revision, refresh] = React.useReducer((value: number) => value + 1, 0)
 
   // 載入商品清單
   React.useEffect(() => {
@@ -40,7 +46,7 @@ export function ProductManagementClient() {
           throw new Error('載入商品清單失敗')
         }
         const data = await response.json()
-        setProducts(data.products || data || [])
+        setProducts(data.data)
       } catch (err) {
         setError(err instanceof Error ? err.message : '未知錯誤')
         setProducts([])
@@ -49,7 +55,27 @@ export function ProductManagementClient() {
       }
     }
     loadProducts()
-  }, [])
+  }, [revision])
+
+  async function save(method: 'POST' | 'PATCH' | 'DELETE', id: string, body?: object, closeForm = false) {
+    setBusy(true)
+    setError(null)
+    try {
+      const response = await fetch('/api/admin/product-management' + (id ? '?id=' + encodeURIComponent(id) : ''), {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || '商品操作失敗')
+      if (closeForm) setForm(null)
+      refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '商品操作失敗')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -77,7 +103,7 @@ export function ProductManagementClient() {
           <h1 className={styles.title}>商品與商城管理</h1>
           <p className={styles.subtitle}>管理商品資料、價格、圖片與上架狀態</p>
         </div>
-        <Button className={styles.addButton}>
+        <Button className={styles.addButton} disabled={busy} onClick={() => { setError(null); setForm(emptyForm) }}>
           <Plus className="h-4 w-4 mr-2" aria-hidden />
           新增商品
         </Button>
@@ -87,6 +113,32 @@ export function ProductManagementClient() {
         <Card className="border-red-200 bg-red-50">
           <CardContent className="py-4">
             <p className="text-red-700">❌ {error}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {form && (
+        <Card>
+          <CardHeader><CardTitle>{form.id ? '編輯商品' : '新增商品'}</CardTitle></CardHeader>
+          <CardContent>
+            <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => {
+              event.preventDefault()
+              void save(form.id ? 'PATCH' : 'POST', form.id, {
+                ...form, name: form.name.trim(), sku: form.sku.trim(), price: Number(form.price),
+                imageUrl: form.imageUrl.trim() || null,
+              }, true)
+            }}>
+              <label className="grid gap-1">商品名稱<input required className="rounded border p-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+              <label className="grid gap-1">SKU<input required disabled={!!form.id} className="rounded border p-2" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></label>
+              <label className="grid gap-1">分類<select className="rounded border p-2" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                {Object.entries(CATEGORY_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select></label>
+              <label className="grid gap-1">售價（新台幣）<input required type="number" min="1" max="2147483647" step="1" className="rounded border p-2" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
+              <label className="grid gap-1 sm:col-span-2">商品圖片公開網址<input type="url" pattern="https://.+" placeholder="https://" className="rounded border p-2" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></label>
+              <label className="grid gap-1 sm:col-span-2">商品描述<textarea className="rounded border p-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} /> 上架到商城</label>
+              <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>儲存商品</Button><Button type="button" variant="secondary" disabled={busy} onClick={() => setForm(null)}>取消</Button></div>
+            </form>
           </CardContent>
         </Card>
       )}
@@ -141,6 +193,8 @@ export function ProductManagementClient() {
                           variant="ghost"
                           size="sm"
                           title={product.published ? '下架' : '上架'}
+                          disabled={busy}
+                          onClick={() => void save('PATCH', product.id, { published: !product.published })}
                         >
                           {product.published ? (
                             <EyeOff className="h-4 w-4" aria-hidden />
@@ -148,10 +202,16 @@ export function ProductManagementClient() {
                             <Eye className="h-4 w-4" aria-hidden />
                           )}
                         </Button>
-                        <Button variant="ghost" size="sm" title="編輯">
+                        <Button variant="ghost" size="sm" title="編輯" disabled={busy} onClick={() => {
+                          setError(null)
+                          setForm({ ...product, price: String(product.price), description: product.description ?? '', imageUrl: product.imageUrl ?? '' })
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}>
                           <Edit className="h-4 w-4" aria-hidden />
                         </Button>
-                        <Button variant="ghost" size="sm" title="刪除">
+                        <Button variant="ghost" size="sm" title="刪除" disabled={busy} onClick={() => {
+                          if (window.confirm(`確定刪除「${product.name}」？`)) void save('DELETE', product.id)
+                        }}>
                           <Trash2 className="h-4 w-4" aria-hidden />
                         </Button>
                       </td>

@@ -54,8 +54,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: '管理者設定', href: '/admin/settings/staff', permission: 'staff' },
       { label: '球館基本資料', href: '/admin/settings', permission: 'settings', exact: true },
       { label: '官網頁面管理', href: '/admin/home', permission: 'settings' },
-      { label: '進貨管理', href: '/admin/inventory/inbound', permission: 'settings' },
-      { label: '出貨管理', href: '/admin/inventory/outbound', permission: 'settings' },
       { label: '平台訂購', href: '/admin/settings/subscription', permission: 'settings' },
       { label: '金流與發票設定', href: '/admin/settings/payments', permission: 'settings' },
       { label: '後台操作紀錄', href: '/admin/audit', permission: 'audit' },
@@ -189,13 +187,14 @@ export const ALIAS_PATHS: Record<string, string> = {
   // 移除的系統設定頁面重定向到球館基本資料
   '/admin/settings/topup': '/admin/settings',
   // 商城商品相關重定向
-  '/admin/products': '/admin/settings',
   '/admin/marketing/products': '/admin/products',
-  // 進出貨管理
-  '/admin/inventory': '/admin/inventory/inbound',
-  '/admin/inbound': '/admin/inventory/inbound',
-  '/admin/outbound': '/admin/inventory/outbound',
-  '/admin/shipment': '/admin/inventory/outbound',
+  // 進出貨管理（已移動到商品訂單下）
+  '/admin/inventory/inbound': '/admin/bookings?tab=products&section=inbound',
+  '/admin/inventory/outbound': '/admin/bookings?tab=products&section=outbound',
+  '/admin/inventory': '/admin/bookings?tab=products',
+  '/admin/inbound': '/admin/bookings?tab=products&section=inbound',
+  '/admin/outbound': '/admin/bookings?tab=products&section=outbound',
+  '/admin/shipment': '/admin/bookings?tab=products&section=outbound',
   // 舊活動相關頁面重定向到行銷
   '/admin/activities': '/admin/marketing',
   '/admin/sessions': '/admin/marketing',

@@ -303,3 +303,22 @@
 @media (max-width:599.98px){
   .led-page select,.led-page textarea{font-size:16px}
 }
+.ambience-stage {
+  margin-block: 1rem;
+  padding: clamp(12px, 2vw, 24px);
+  border: 1px solid currentColor;
+  border-radius: 16px;
+}
+
+.ambience-stage .ambience-stage-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+  overflow: visible;
+  margin-inline: 0;
+}
+
+.ambience-stage-buttons button {
+  min-height: 44px;
+  white-space: normal;
+}
