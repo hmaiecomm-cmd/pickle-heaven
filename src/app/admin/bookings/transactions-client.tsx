@@ -867,8 +867,25 @@ function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string
       const res = await fetch(`/api/admin/product-orders?${params}`)
       if (!res.ok) throw new Error('取得訂單失敗')
       const result = await res.json()
-      setOrders(result.data)
-      setTotal(result.total)
+      setOrders(result.data || [])
+      setTotal(result.total || 0)
+
+      // 計算統計數據
+      if (page === 1) {
+        const allRes = await fetch(`/api/admin/product-orders?pageSize=1000`)
+        if (allRes.ok) {
+          const allData = await allRes.json()
+          const allOrders = allData.data || []
+          const newStats = {
+            totalAmount: allOrders.reduce((sum: number, o: any) => sum + (o.total || 0), 0),
+            pendingCount: allOrders.filter((o: any) => o.status === 'PENDING').length,
+            paidCount: allOrders.filter((o: any) => o.status === 'PAID' || o.paymentStatus === 'SUCCESS').length,
+            shippedCount: allOrders.filter((o: any) => o.shippingStatus === 'SHIPPED').length,
+            deliveredCount: allOrders.filter((o: any) => o.shippingStatus === 'DELIVERED').length,
+          }
+          setStats(newStats)
+        }
+      }
     } catch (err) {
       toast(err instanceof Error ? err.message : '取得訂單失敗', 'error')
     } finally {
@@ -882,6 +899,34 @@ function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string
 
   return (
     <div className="space-y-4">
+      {section === 'list' && (
+        <>
+          {/* 統計卡片 */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#eef7e6] to-[#dcefcf] p-4">
+              <div className="text-xs font-medium text-[#3d4a40] mb-1">訂單總額</div>
+              <div className="text-2xl font-bold text-[#1f2a22]">NT${(stats.totalAmount).toLocaleString()}</div>
+            </div>
+            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#fef3f0] to-[#fde5dd] p-4">
+              <div className="text-xs font-medium text-[#3d4a40] mb-1">待付款</div>
+              <div className="text-2xl font-bold text-[#d97706]">{stats.pendingCount}</div>
+            </div>
+            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#eef5ff] to-[#dde9ff] p-4">
+              <div className="text-xs font-medium text-[#3d4a40] mb-1">已付款</div>
+              <div className="text-2xl font-bold text-[#2563eb]">{stats.paidCount}</div>
+            </div>
+            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#fef3f0] to-[#fde5dd] p-4">
+              <div className="text-xs font-medium text-[#3d4a40] mb-1">已出貨</div>
+              <div className="text-2xl font-bold text-[#d97706]">{stats.shippedCount}</div>
+            </div>
+            <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#eef7e6] to-[#dcefcf] p-4">
+              <div className="text-xs font-medium text-[#3d4a40] mb-1">已完成</div>
+              <div className="text-2xl font-bold text-[#16a34a]">{stats.deliveredCount}</div>
+            </div>
+          </div>
+        </>
+      )}
+
       {/* 子導航標籤 */}
       <div className="flex gap-1 border-b border-zinc-200 mb-4">
         {['list', 'inbound', 'outbound', 'inventory'].map((s) => (
@@ -1047,6 +1092,8 @@ function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string
 function InboundTab() {
   const [orders, setOrders] = React.useState<any[]>([])
   const [loading, setLoading] = React.useState(true)
+  const [inboundAmount, setInboundAmount] = React.useState(0)
+  const [pendingAmount, setPendingAmount] = React.useState(0)
   const { toast } = useToast()
 
   React.useEffect(() => {
@@ -1056,6 +1103,12 @@ function InboundTab() {
         if (!res.ok) throw new Error('取得進貨單失敗')
         const data = await res.json()
         setOrders(data || [])
+
+        // 計算統計
+        const inbound = data.filter((o: any) => o.status === 'RECEIVED').reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0)
+        const pending = data.filter((o: any) => o.status === 'PENDING').reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0)
+        setInboundAmount(inbound)
+        setPendingAmount(pending)
       } catch (err) {
         toast(err instanceof Error ? err.message : '取得進貨單失敗', 'error')
       } finally {
@@ -1067,6 +1120,18 @@ function InboundTab() {
 
   return (
     <div className="space-y-4">
+      {/* 進貨統計卡片 */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#eef7e6] to-[#dcefcf] p-4">
+          <div className="text-xs font-medium text-[#3d4a40] mb-1">已收貨金額</div>
+          <div className="text-2xl font-bold text-[#1f2a22]">NT${inboundAmount.toLocaleString()}</div>
+        </div>
+        <div className="rounded-2xl border border-[#e3e8dc] bg-gradient-to-br from-[#fef3f0] to-[#fde5dd] p-4">
+          <div className="text-xs font-medium text-[#3d4a40] mb-1">待交貨金額</div>
+          <div className="text-2xl font-bold text-[#d97706]">NT${pendingAmount.toLocaleString()}</div>
+        </div>
+      </div>
+
       <div className="overflow-x-auto rounded-2xl border border-[#e3e8dc] bg-white">
         <table className="w-full text-sm">
           <thead className="border-b border-[#eef1e9] bg-[#fafcf7]">
