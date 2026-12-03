@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { pagePermission } from '@/lib/admin-auth'
 import { prisma } from '@/lib/db'
+import { createProduct, deleteProduct, ProductInputError, updateProduct } from '@/server/product-admin'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,44 +66,16 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const ctx = await pagePermission('marketing')
   if (ctx === 'forbidden') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-
-  const body = await req.json()
-  const { name, description, categoryId, sku, price, msrp } = body
-
-  const date = new Date().toISOString().split('T')[0].replace(/-/g, '')
-  const random = Math.random().toString(36).substring(2, 6).toUpperCase()
-  const code = `PD-${date}-${random}`
-
-  const product = await prisma.product.create({
-    data: {
-      code,
-      name,
-      description,
-      categoryId,
-      sku,
-      price,
-      msrp,
-      venueId: ctx.venueId!,
-      status: 'INACTIVE',
-    },
-    include: { images: true, inventory: true },
-  })
-
-  // 建立庫存紀錄
-  await prisma.productInventory.create({
-    data: {
-      productId: product.id,
-      currentQuantity: 0,
-      availableQuantity: 0,
-    },
-  })
-
-  return NextResponse.json(product)
+  try {
+    return NextResponse.json(await createProduct(ctx.venueId, await req.json()))
+  } catch (e) {
+    return inputError(e)
+  }
 }
 
 /**
  * PATCH /api/admin/products
- * 更新商品
+ * 更新商品（只接受可編輯欄位）
  */
 export async function PATCH(req: NextRequest) {
   const ctx = await pagePermission('marketing')
@@ -111,16 +84,16 @@ export async function PATCH(req: NextRequest) {
   const url = new URL(req.url)
   const id = url.searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 })
+  try {
+    return NextResponse.json(await updateProduct(id, await req.json()))
+  } catch (e) {
+    return inputError(e)
+  }
+}
 
-  const body = await req.json()
-
-  const product = await prisma.product.update({
-    where: { id },
-    data: body,
-    include: { images: true, inventory: true },
-  })
-
-  return NextResponse.json(product)
+function inputError(e: unknown) {
+  if (e instanceof ProductInputError) return NextResponse.json({ error: e.message }, { status: 400 })
+  throw e
 }
 
 /**
@@ -135,7 +108,11 @@ export async function DELETE(req: NextRequest) {
   const id = url.searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 })
 
-  await prisma.product.delete({ where: { id } })
+  try {
+    await deleteProduct(id)
+  } catch (e) {
+    return inputError(e)
+  }
 
   return NextResponse.json({ success: true })
 }
