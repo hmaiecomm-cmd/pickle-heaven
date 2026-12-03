@@ -68,13 +68,13 @@ export function TransactionsClient({
   vouchers?: VoucherWithUser[]
   openOrderId: string | null
   openRefund: boolean
-  openTab?: 'venue' | 'activity' | 'products' | 'product-management' | 'points'
+  openTab?: 'venue' | 'activity' | 'products' | 'points'
   perms: { refund: boolean; invoice: boolean; access?: boolean; accessGrant?: boolean }
   section?: string
 }) {
   const router = useRouter()
   const { toast } = useToast()
-  const [tab, setTab] = React.useState<'venue' | 'activity' | 'products' | 'product-management' | 'points'>(openTab || 'venue')
+  const [tab, setTab] = React.useState<'venue' | 'activity' | 'products' | 'points'>(openTab || 'venue')
   const [productSection, setProductSection] = React.useState<string>(section || 'list')
   const [data, setData] = React.useState(initial)
   const [draft, setDraft] = React.useState<Query>(initial.query)
@@ -352,10 +352,6 @@ export function TransactionsClient({
         <ProductOrdersTab initialSection={productSection} />
       )}
 
-      {tab === 'product-management' && (
-        <ProductManagementTab />
-      )}
-
       {tab === 'points' && (
         <div className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
@@ -466,378 +462,6 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-// 商品管理分頁組件（版本 A）
-function ProductManagementTab() {
-  const [products, setProducts] = React.useState<any[]>([])
-  const [selectedProduct, setSelectedProduct] = React.useState<string | null>(null)
-  const [loading, setLoading] = React.useState(false)
-  const [search, setSearch] = React.useState('')
-  const [saving, setSaving] = React.useState(false)
-  const [deleting, setDeleting] = React.useState(false)
-  const [uploading, setUploading] = React.useState(false)
-  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
-  const [formData, setFormData] = React.useState<Record<string, any>>({})
-  const [dragActive, setDragActive] = React.useState(false)
-  const [page, setPage] = React.useState(1)
-  const [total, setTotal] = React.useState(0)
-  const [pageSize] = React.useState(20)
-  const { toast } = useToast()
-
-  const loadProducts = React.useCallback((pageNum = 1) => {
-    setLoading(true)
-    fetch(`/api/admin/product-management?page=${pageNum}&pageSize=${pageSize}`)
-      .then(r => r.json())
-      .then(data => {
-        setProducts(data.data)
-        setTotal(data.total)
-        setPage(pageNum)
-        setLoading(false)
-      })
-      .catch(err => { toast('載入商品失敗', 'error'); setLoading(false) })
-  }, [pageSize, toast])
-
-  React.useEffect(() => {
-    loadProducts()
-  }, [loadProducts])
-
-  const filtered = products.filter(p =>
-    p.name.includes(search) || p.sku.includes(search)
-  )
-
-  const selected = selectedProduct ? products.find(p => p.id === selectedProduct) : null
-
-  React.useEffect(() => {
-    if (selected) {
-      setFormData({
-        name: selected.name,
-        description: selected.description,
-        price: selected.price,
-        published: selected.published,
-      })
-    }
-  }, [selected])
-
-  const handleSaveDraft = async () => {
-    if (!selected) return
-    setSaving(true)
-    try {
-      const res = await fetch(`/api/admin/product-management?id=${selected.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, published: false }),
-      })
-      if (!res.ok) throw new Error('儲存失敗')
-      toast('已儲存為草稿', 'success')
-      loadProducts()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '儲存失敗', 'error')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handlePublish = async () => {
-    if (!selected) return
-    setSaving(true)
-    try {
-      const res = await fetch(`/api/admin/product-management?id=${selected.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, published: true }),
-      })
-      if (!res.ok) throw new Error('發布失敗')
-      toast('已發布', 'success')
-      loadProducts()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '發布失敗', 'error')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleDelete = async () => {
-    if (!selected) return
-    setDeleting(true)
-    try {
-      const res = await fetch(`/api/admin/product-management?id=${selected.id}`, {
-        method: 'DELETE',
-      })
-      if (!res.ok) throw new Error('刪除失敗')
-      toast('已刪除商品', 'success')
-      setSelectedProduct(null)
-      setShowDeleteConfirm(false)
-      loadProducts()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '刪除失敗', 'error')
-    } finally {
-      setDeleting(false)
-    }
-  }
-
-  const handleImageUpload = async (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      toast('只接受圖片文件', 'error')
-      return
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast('文件大小超過 5MB 限制', 'error')
-      return
-    }
-
-    setUploading(true)
-    try {
-      const form = new FormData()
-      form.append('file', file)
-      const res = await fetch('/api/admin/product-management/upload', {
-        method: 'POST',
-        body: form,
-      })
-      if (!res.ok) throw new Error('上傳失敗')
-      const data = await res.json()
-      setFormData({ ...formData, imageUrl: data.imageUrl })
-      toast('圖片上傳成功', 'success')
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '上傳失敗', 'error')
-    } finally {
-      setUploading(false)
-      setDragActive(false)
-    }
-  }
-
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.type === 'dragenter' || e.type === 'dragover') {
-      setDragActive(true)
-    } else if (e.type === 'dragleave') {
-      setDragActive(false)
-    }
-  }
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setDragActive(false)
-    const files = e.dataTransfer.files
-    if (files && files[0]) {
-      handleImageUpload(files[0])
-    }
-  }
-
-  return (
-    <div className="lg:grid lg:grid-cols-[40%_60%] lg:items-start lg:gap-4 space-y-4 lg:space-y-0">
-      {/* 左側：商品清單 */}
-      <div className="space-y-3 lg:block hidden">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜尋商品名稱或 SKU..."
-            className="w-full h-10 rounded-lg border border-zinc-300 pl-9 pr-3 text-sm"
-          />
-        </div>
-
-        <div className="rounded-2xl border border-zinc-200 bg-white overflow-hidden max-h-[600px] overflow-y-auto">
-          {filtered.length === 0 ? (
-            <div className="p-6 text-center text-sm text-zinc-600">沒有商品</div>
-          ) : (
-            <ul className="divide-y">
-              {filtered.map(p => (
-                <li key={p.id}>
-                  <button
-                    onClick={() => setSelectedProduct(p.id)}
-                    className={`w-full text-left p-3 flex gap-3 hover:bg-zinc-50 ${
-                      selectedProduct === p.id ? 'bg-green-50 border-l-2 border-green-600' : ''
-                    }`}
-                  >
-                    <div className="w-12 h-12 rounded bg-zinc-100 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium truncate">{p.name}</div>
-                      <div className="text-xs text-zinc-500">{p.category}</div>
-                      <div className="text-xs text-zinc-500 mt-1">
-                        {p.published ? '✅ 已上架' : '📋 草稿'}
-                      </div>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {total > pageSize && (
-          <div className="flex items-center justify-between gap-2">
-            <button
-              onClick={() => loadProducts(page - 1)}
-              disabled={page === 1 || loading}
-              className="h-9 px-3 rounded-lg border border-zinc-300 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-            >
-              ← 上一頁
-            </button>
-            <div className="text-xs text-zinc-600">
-              第 {page} / {Math.ceil(total / pageSize)} 頁
-            </div>
-            <button
-              onClick={() => loadProducts(page + 1)}
-              disabled={page >= Math.ceil(total / pageSize) || loading}
-              className="h-9 px-3 rounded-lg border border-zinc-300 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-            >
-              下一頁 →
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* 右側：商品編輯 + 預覽 */}
-      <div className="lg:grid lg:grid-cols-[1fr_250px] lg:gap-4 space-y-4 lg:space-y-0">
-        {selectedProduct && selected ? (
-          <>
-            {/* 編輯區 */}
-            <div className="rounded-2xl border border-zinc-200 bg-white p-6 space-y-4 max-h-[700px] overflow-y-auto">
-              <div
-                onDragEnter={handleDrag}
-                onDragLeave={handleDrag}
-                onDragOver={handleDrag}
-                onDrop={handleDrop}
-                className={`aspect-video rounded-lg flex items-center justify-center text-zinc-400 cursor-pointer transition-colors ${
-                  dragActive ? 'bg-green-100 border-2 border-green-500' : 'bg-zinc-100 border-2 border-transparent'
-                }`}
-              >
-                {(formData.imageUrl || selected.imageUrl) ? (
-                  <img src={formData.imageUrl || selected.imageUrl} alt={selected.name} className="w-full h-full object-cover rounded-lg" />
-                ) : uploading ? (
-                  <div className="text-center">
-                    <div className="text-sm mb-2">上傳中...</div>
-                    <div className="w-8 h-8 border-4 border-zinc-300 border-t-green-600 rounded-full animate-spin mx-auto" />
-                  </div>
-                ) : (
-                  <div className="text-center pointer-events-none">
-                    <div className="text-lg mb-2">📸</div>
-                    <div className="text-sm">拖曳圖片或點擊上傳</div>
-                  </div>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0])}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="text-xs font-medium">商品名稱</label>
-                  <input
-                    value={formData.name || ''}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium">商品描述</label>
-                  <textarea
-                    value={formData.description || ''}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full h-24 mt-1 rounded-lg border border-zinc-300 p-3 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium">售價</label>
-                  <input
-                    type="number"
-                    value={formData.price || ''}
-                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) })}
-                    className="w-full h-10 mt-1 rounded-lg border border-zinc-300 px-3 text-sm"
-                  />
-                </div>
-
-                <div className="flex items-center gap-3 pt-2 border-t">
-                  <input
-                    type="checkbox"
-                    checked={formData.published || false}
-                    onChange={(e) => setFormData({ ...formData, published: e.target.checked })}
-                  />
-                  <label className="text-xs">立即上架</label>
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <button
-                    onClick={handleSaveDraft}
-                    disabled={saving}
-                    className="flex-1 h-10 rounded-lg border border-zinc-300 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-                  >
-                    {saving ? '儲存中...' : '儲存草稿'}
-                  </button>
-                  <button
-                    onClick={handlePublish}
-                    disabled={saving}
-                    className="flex-1 h-10 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 disabled:opacity-50"
-                  >
-                    {saving ? '發布中...' : '儲存並發布'}
-                  </button>
-                </div>
-
-                <button
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="w-full h-10 rounded-lg border border-red-300 text-red-600 text-sm font-medium hover:bg-red-50"
-                >
-                  🗑️ 刪除商品
-                </button>
-
-                {showDeleteConfirm && (
-                  <div className="rounded-lg bg-red-50 p-4 border border-red-200 space-y-3">
-                    <div className="text-sm text-red-800">確定要刪除「{selected.name}」嗎？此操作無法撤銷。</div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setShowDeleteConfirm(false)}
-                        className="flex-1 h-9 rounded-lg border border-red-300 text-sm"
-                      >
-                        取消
-                      </button>
-                      <button
-                        onClick={handleDelete}
-                        disabled={deleting}
-                        className="flex-1 h-9 rounded-lg bg-red-600 text-white text-sm hover:bg-red-700 disabled:opacity-50"
-                      >
-                        {deleting ? '刪除中...' : '確認刪除'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 前台預覽 */}
-            <div className="hidden lg:block rounded-2xl border border-zinc-200 bg-white p-4">
-              <div className="text-xs font-semibold mb-3">📱 前台預覽</div>
-              <div className="border border-zinc-200 rounded-lg p-3 space-y-2">
-                <div className="aspect-square rounded bg-zinc-100" />
-                <div className="text-xs font-medium line-clamp-2">{formData.name || selected.name}</div>
-                <div className="text-xs text-zinc-500 line-clamp-2">{formData.description || selected.description}</div>
-                <div className="flex gap-1 text-xs">
-                  <span className="font-semibold text-green-600">NT${formData.price || selected.price}</span>
-                </div>
-                {formData.published && <div className="text-xs text-green-600 font-medium">✅ 已上架</div>}
-                <button className="w-full h-8 rounded bg-green-600 text-white text-xs font-medium hover:bg-green-700">
-                  加入購物車
-                </button>
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-600">
-            {loading ? '載入中...' : '請選擇商品進行編輯'}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
 // 商品訂單列表組件
 function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string }) {
   const [section, setSection] = React.useState<'list' | 'inbound' | 'outbound' | 'inventory'>(
@@ -894,8 +518,8 @@ function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string
   }, [search, status, paymentStatus, page, toast])
 
   React.useEffect(() => {
-    void loadOrders()
-  }, [loadOrders])
+    if (section === 'list') void loadOrders()
+  }, [loadOrders, section])
 
   return (
     <div className="space-y-4">
@@ -932,7 +556,10 @@ function ProductOrdersTab({ initialSection = 'list' }: { initialSection?: string
         {['list', 'inbound', 'outbound', 'inventory'].map((s) => (
           <button
             key={s}
-            onClick={() => setSection(s as any)}
+            onClick={() => {
+              setSection(s as any)
+              window.history.replaceState(null, '', s === 'list' ? '/admin/bookings?tab=products' : `/admin/bookings?tab=products&section=${s}`)
+            }}
             className={`px-4 py-2 text-sm font-medium transition-colors ${
               section === s
                 ? 'border-b-2 border-green-600 text-green-600'
