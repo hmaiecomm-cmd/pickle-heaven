@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+.next/
+
+# Build outputs
+.vercel/
+
+# Backups and temp files
+backups/
+*.backup
+*.tmp
+
+# Environment
+.env*
+!.env.example

@@ -14,7 +14,7 @@ export async function GET(
 
     const product = await prisma.product.findUnique({
       where: { id },
-      include: { inventory: true },
+      include: { inventory: true, category: true },
     })
 
     if (!product || !product.published) {
@@ -27,7 +27,8 @@ export async function GET(
       description: product.description,
       imageUrl: product.imageUrl,
       price: product.price,
-      category: product.category,
+      categoryId: product.categoryId,
+      categoryName: product.category?.name,
       sku: product.sku,
       stock: product.inventory?.availableQuantity ?? 0,
     })

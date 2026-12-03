@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
     const [products, total] = await Promise.all([
       prisma.product.findMany({
-        include: { inventory: true },
+        include: { inventory: true, category: true },
         orderBy: { createdAt: 'desc' },
         skip,
         take: pageSize,
@@ -32,7 +32,8 @@ export async function GET(request: NextRequest) {
       id: p.id,
       name: p.name,
       sku: p.sku,
-      category: p.category,
+      categoryId: p.categoryId,
+      categoryName: p.category?.name,
       description: p.description,
       imageUrl: p.imageUrl,
       price: p.price,
@@ -76,40 +77,49 @@ export async function POST(request: NextRequest) {
       imageUrl,
       price,
       published,
-      venueId,
     } = body
 
-    if (!name || !sku || !category || !price) {
+    if (!name || !sku || !Number.isSafeInteger(price) || price <= 0) {
       return NextResponse.json({ error: '缺少必要資訊' }, { status: 400 })
     }
+
+    const venue = await prisma.venue.findFirst({
+      where: { active: true },
+      orderBy: { name: 'asc' },
+      select: { id: true },
+    })
+    if (!venue) return NextResponse.json({ error: '請先建立啟用中的場館' }, { status: 400 })
+
+    // 生成唯一商品代碼
+    const date = new Date().toISOString().split('T')[0].replace(/-/g, '')
+    const random = Math.random().toString(36).substring(2, 6).toUpperCase()
+    const code = `PD-${date}-${random}`
+
+    // 若無 categoryId，使用預設或拋出錯誤
+    const categoryId = body.categoryId || null
 
     const product = await prisma.product.create({
       data: {
         name,
         sku,
-        category: category.toUpperCase(),
+        code,
+        categoryId,
         description: description || null,
         imageUrl: imageUrl || null,
         price,
         published: published || false,
-        status: 'INACTIVE',
-        venueId,
-      },
-    })
-
-    // 自動建立庫存記錄
-    await prisma.productInventory.create({
-      data: {
-        productId: product.id,
-        currentQuantity: 0,
-        reservedQuantity: 0,
-        availableQuantity: 0,
+        status: published ? 'ACTIVE' : 'INACTIVE',
+        venueId: venue.id,
+        inventory: { create: { currentQuantity: 0, reservedQuantity: 0, availableQuantity: 0 } },
       },
     })
 
     return NextResponse.json(product)
   } catch (error) {
     console.error('[API] POST /admin/product-management error:', error)
+    if (typeof error === 'object' && error && 'code' in error && error.code === 'P2002') {
+      return NextResponse.json({ error: '此 SKU 已存在' }, { status: 409 })
+    }
     return NextResponse.json({ error: '新增商品失敗' }, { status: 500 })
   }
 }
@@ -143,16 +153,12 @@ export async function PATCH(request: NextRequest) {
     }
 
     // 只允許修改這些欄位（不包含庫存）
-    const allowedFields = ['name', 'description', 'imageUrl', 'category', 'price', 'published']
+    const allowedFields = ['name', 'description', 'imageUrl', 'categoryId', 'price', 'published']
     const updateData: any = {}
 
     for (const field of allowedFields) {
       if (field in body) {
-        if (field === 'category') {
-          updateData[field] = body[field].toUpperCase()
-        } else {
-          updateData[field] = body[field]
-        }
+        updateData[field] = body[field]
       }
     }
 

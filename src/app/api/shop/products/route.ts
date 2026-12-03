@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     const skip = (page - 1) * pageSize
 
     const where: any = { published: true }
-    if (category) where.category = category
+    if (category) where.categoryId = category
     if (search) {
       where.OR = [
         { name: { contains: search } },
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     const [products, total] = await Promise.all([
       prisma.product.findMany({
         where,
-        include: { inventory: true },
+        include: { inventory: true, category: true },
         orderBy: { createdAt: 'desc' },
         skip,
         take: pageSize,
@@ -40,7 +40,8 @@ export async function GET(request: NextRequest) {
       description: p.description,
       imageUrl: p.imageUrl,
       price: p.price,
-      category: p.category,
+      categoryId: p.categoryId,
+      categoryName: p.category?.name,
       stock: p.inventory?.availableQuantity ?? 0,
     }))
 

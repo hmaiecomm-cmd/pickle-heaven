@@ -44,6 +44,8 @@
     "iot",
     "services",
     "edge",
+    "backups",
+    "scripts/**/*.ts",
     "**/*.test.ts",
     "**/__tests__/**"
   ]
