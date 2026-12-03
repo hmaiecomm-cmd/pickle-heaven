@@ -106,7 +106,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     icon: 'devices',
     section: 'pro',
     items: [
-      { label: 'IoT 控制仪表板', href: '/admin/iot/dashboard', permission: 'device' },
       { label: '門禁設備與授權', href: '/admin/access', permission: 'access' },
       { label: '設備智慧排程', href: '/admin/devices', permission: 'device' },
       { label: '設備手動控制', href: '/admin/control', permission: 'device' },
@@ -159,7 +158,7 @@ export const ALIAS_PATHS: Record<string, string> = {
   '/admin/templates': '/admin/marketing',
   '/admin/incidents': '/admin/monitor?tab=events',
   '/admin/automation': '/admin/devices', // 無人營運管理／設備智慧排程
-  '/admin/iot': '/admin/iot/dashboard', // IoT 相關頁面導航別名
+  '/admin/iot': '/admin/engineer_testmode', // IoT 相關頁面導航別名
   // 訂單紀錄相關別名 - 全部歸到 /admin/bookings（預約與訂單下的訂單紀錄）
   '/admin/bookings/products': '/admin/bookings?tab=products',
   '/admin/product-orders': '/admin/bookings?tab=products',
