@@ -17,6 +17,7 @@ type GrantResult = {
   validFrom: string
   validUntil: string
   password: string
+  passwordError?: string | null
   note?: string
 } | { ok: false; error: string }
 
@@ -30,6 +31,15 @@ function GrantResultBlock({ r }: { r: GrantResult | null }) {
         ❌ {r.error}
       </p>
     ) : null
+  }
+
+  if (r.passwordError || !r.password) {
+    return (
+      <div role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+        <p className="font-semibold">授權已建立（{r.holderName}），但沒有可用的門禁密碼</p>
+        <p className="mt-1">{r.passwordError ?? '門禁密碼產生失敗'}</p>
+      </div>
+    )
   }
 
   const copyToClipboard = async () => {

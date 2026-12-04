@@ -173,7 +173,7 @@ export async function buildSitePlan(venueId: string, at: Date = now()): Promise<
   const doorCodes: DoorCode[] = []
   for (const s of slots) {
     try {
-      doorCodes.push({ id: s.id, code: decryptCode(s.codeCiphertext), validFrom: s.openAt.toISOString(), validTo: s.expireAt.toISOString(), slotType: s.slotType, doors: ['main'] })
+      doorCodes.push({ id: s.id, code: decryptCode(s.codeCiphertext), validFrom: s.openAt.toISOString(), validTo: s.expireAt.toISOString(), slotType: s.slotType.split(':')[0], doors: ['main'] })
     } catch (err) {
       console.error('[iot] 無法解密時段密碼，略過', s.id, err)
     }

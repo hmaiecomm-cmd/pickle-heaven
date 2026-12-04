@@ -22,6 +22,11 @@ import {
 } from '../src/server/booking-service'
 import { storeImage } from '../src/server/media'
 
+if (!/^libsql:\/\/pickle-heaven-dev-/.test(process.env.TURSO_DATABASE_URL ?? '')) {
+  console.error('中止：只能在開發資料庫執行（請以 --env-file=.env --env-file=.env.local 執行）')
+  process.exit(1)
+}
+
 const TAG = '【自動測試】'
 const results: { name: string; ok: boolean; detail: string }[] = []
 const check = (name: string, ok: boolean, detail = '') => {

@@ -3,9 +3,12 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { Search, ShoppingCart } from 'lucide-react'
+import { useToast } from '@/components/ui/toast'
+import { addToCart, Price, type ShopProduct } from '../shop-ui'
 
 export default function ProductsPage() {
-  const [products, setProducts] = React.useState<any[]>([])
+  const { toast } = useToast()
+  const [products, setProducts] = React.useState<ShopProduct[]>([])
   const [loading, setLoading] = React.useState(true)
   const [search, setSearch] = React.useState('')
   const [page, setPage] = React.useState(1)
@@ -66,7 +69,7 @@ export default function ProductsPage() {
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-zinc-400">📦</div>
                     )}
-                    {p.stock === 0 && (
+                    {p.availableQuantity <= 0 && (
                       <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                         <span className="text-white font-semibold">缺貨</span>
                       </div>
@@ -76,23 +79,19 @@ export default function ProductsPage() {
                     <h3 className="font-semibold text-sm line-clamp-2">{p.name}</h3>
                     <p className="text-xs text-zinc-500 line-clamp-2">{p.description}</p>
                     <div className="flex items-end justify-between pt-2">
-                      <div className="text-lg font-bold text-green-600">NT${p.price.toLocaleString()}</div>
+                      <Price price={p.price} msrp={p.msrp} />
                       <button
                         onClick={async (e) => {
                           e.preventDefault()
                           try {
-                            const res = await fetch('/api/shop/cart', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ productId: p.id, quantity: 1 }),
-                            })
-                            if (!res.ok) throw new Error('添加失敗')
-                            alert('已添加到購物車')
+                            await addToCart(p.id, 1)
+                            toast(`已將「${p.name}」加入購物車`, 'success')
                           } catch (err) {
-                            alert(err instanceof Error ? err.message : '添加購物車失敗')
+                            toast(err instanceof Error ? err.message : '加入購物車失敗', 'error')
                           }
                         }}
-                        disabled={p.stock === 0}
+                        disabled={p.availableQuantity <= 0}
+                        aria-label={`將 ${p.name} 加入購物車`}
                         className="h-8 w-8 rounded-lg bg-green-600 text-white flex items-center justify-center hover:bg-green-700 disabled:opacity-50"
                       >
                         <ShoppingCart className="h-4 w-4" />

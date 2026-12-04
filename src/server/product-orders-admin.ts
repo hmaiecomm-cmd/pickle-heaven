@@ -1,6 +1,7 @@
 import 'server-only'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
+import { cancelProductOrder, deductForShipment, restockReturned, ShopError } from './shop-inventory'
 
 export class ProductOrderActionError extends Error {}
 
@@ -80,35 +81,6 @@ export async function getProductOrderDetail(id: string) {
 
 export type ProductOrderDetail = NonNullable<Awaited<ReturnType<typeof getProductOrderDetail>>>
 
-type Tx = Prisma.TransactionClient
-
-async function deductStock(tx: Tx, order: { code: string; items: { productId: string | null; quantity: number }[] }) {
-  for (const item of order.items) {
-    if (!item.productId) continue
-    const inv = await tx.productInventory.findUnique({ where: { productId: item.productId } })
-    if (!inv) continue
-    const current = inv.currentQuantity - item.quantity
-    const reserved = Math.max(0, inv.reservedQuantity - item.quantity)
-    await tx.productInventory.update({ where: { id: inv.id }, data: { currentQuantity: current, reservedQuantity: reserved, availableQuantity: current - reserved } })
-    await tx.inventoryTransaction.create({
-      data: { inventoryId: inv.id, type: 'OUTBOUND', quantity: -item.quantity, balanceAfter: current, orderReference: order.code, note: `訂單 ${order.code} 出貨扣庫存` },
-    })
-  }
-}
-
-async function restoreStock(tx: Tx, order: { code: string; items: { productId: string | null; quantity: number }[] }) {
-  for (const item of order.items) {
-    if (!item.productId) continue
-    const inv = await tx.productInventory.findUnique({ where: { productId: item.productId } })
-    if (!inv) continue
-    const current = inv.currentQuantity + item.quantity
-    await tx.productInventory.update({ where: { id: inv.id }, data: { currentQuantity: current, availableQuantity: current - inv.reservedQuantity } })
-    await tx.inventoryTransaction.create({
-      data: { inventoryId: inv.id, type: 'ADJUSTMENT', quantity: item.quantity, balanceAfter: current, orderReference: order.code, note: `訂單 ${order.code} 退款回補庫存` },
-    })
-  }
-}
-
 const isShipped = (s: string) => s === 'SHIPPED' || s === 'DELIVERED'
 
 export async function runProductOrderAction(id: string, input: ProductOrderAction, actor: string) {
@@ -123,8 +95,8 @@ export async function runProductOrderAction(id: string, input: ProductOrderActio
   await prisma.$transaction(async (tx) => {
     switch (input.action) {
       case 'MARK_PAID': {
-        if (order.paymentStatus !== 'PENDING' || order.status !== 'PENDING') deny('只有待付款的訂單可以標記為已付款')
-        await tx.productOrder.update({ where: { id }, data: { paymentStatus: 'SUCCESS', status: 'PAID', paidAt: now } })
+        const claimed = await tx.productOrder.updateMany({ where: { id, status: 'PENDING', paymentStatus: 'PENDING' }, data: { paymentStatus: 'SUCCESS', status: 'PAID', paidAt: now } })
+        if (claimed.count === 0) deny('只有待付款的訂單可以標記為已付款')
         const pending = order.payments.find((p) => p.status === 'PENDING')
         if (pending) await tx.productPayment.update({ where: { id: pending.id }, data: { status: 'SUCCESS', paidAt: now } })
         break
@@ -168,7 +140,7 @@ export async function runProductOrderAction(id: string, input: ProductOrderActio
           })
         }
         await tx.productOrder.update({ where: { id }, data: { status: 'SHIPPED', shippingStatus: 'SHIPPED', shippedAt: now, shippingMethod: shippingCompany, trackingNumber } })
-        await deductStock(tx, order)
+        await deductForShipment(tx, order, actor)
         detail = { shippingCompany, trackingNumber }
         break
       }
@@ -179,13 +151,15 @@ export async function runProductOrderAction(id: string, input: ProductOrderActio
         break
       }
       case 'CANCEL': {
-        if (!['PENDING', 'PAID', 'PROCESSING'].includes(order.status)) deny('已出貨、已取消或退款中的訂單不能取消')
         const reason = str(input.reason, '取消原因', 200)
-        const paid = order.paymentStatus === 'SUCCESS'
-        await tx.productOrder.update({ where: { id }, data: { status: paid ? 'REFUND_PENDING' : 'CANCELLED', shippingStatus: 'CANCELLED', cancelledAt: now } })
+        try {
+          const { paid } = await cancelProductOrder(tx, order, reason, actor)
+          detail = { reason, refundCreated: paid }
+        } catch (e) {
+          if (e instanceof ShopError) deny(e.message)
+          throw e
+        }
         if (order.shipment) await tx.shipment.update({ where: { id: order.shipment.id }, data: { status: 'CANCELLED' } })
-        if (paid) await tx.productRefund.create({ data: { orderId: id, amount: order.total - refundedTotal(order.refunds), reason: `取消訂單：${reason}` } })
-        detail = { reason, refundCreated: paid }
         break
       }
       case 'REQUEST_REFUND': {
@@ -212,7 +186,7 @@ export async function runProductOrderAction(id: string, input: ProductOrderActio
         const status = full ? 'REFUNDED' : order.cancelledAt ? 'CANCELLED' : order.shippingStatus === 'DELIVERED' ? 'DELIVERED' : order.shippingStatus === 'SHIPPED' ? 'SHIPPED' : order.shippingStatus === 'PROCESSING' ? 'PROCESSING' : 'PAID'
         await tx.productOrder.update({ where: { id }, data: { status, paymentStatus: full ? 'REFUNDED' : 'SUCCESS' } })
         const restock = input.restock === true && isShipped(order.shippingStatus)
-        if (restock) await restoreStock(tx, order)
+        if (restock) await restockReturned(tx, order, actor)
         detail = { refundId: refund!.id, amount: refund!.amount, transactionId, restock }
         break
       }

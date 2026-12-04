@@ -21,6 +21,7 @@ import { SLOT_TYPE_LABEL, effectiveMode, expireOffsetMinutes, getOrCreateRule, o
 import { AlwaysOpenToggle } from './always-open-toggle'
 import { getDoorRemoteState } from '@/server/door-remote'
 import { WatchdogClient } from './watchdog-client'
+import { siteSyncStatus } from '@/server/iot/sync'
 
 export const metadata: Metadata = { title: '門禁權限管理' }
 export const dynamic = 'force-dynamic'
@@ -118,7 +119,7 @@ type SlotPageData =
 async function loadSlotPasswordData(venue: { id: string; bookAheadDays: number; passwordBookAheadDaysOverride: number | null }, at: Date): Promise<SlotPageData> {
   try {
     const rule = await getOrCreateRule(venue.id)
-    const [futureSlots, logCounts, slots] = await Promise.all([
+    const [futureSlots, logCounts, slots, sync] = await Promise.all([
       prisma.slotPassword.count({ where: { venueId: venue.id, expireAt: { gt: at }, status: { in: ['SCHEDULED', 'ACTIVE'] } } }),
       prisma.slotPasswordLog.groupBy({ by: ['sendStatus'], where: { slotPassword: { venueId: venue.id } }, _count: { _all: true } }),
       prisma.slotPassword.findMany({
@@ -130,6 +131,7 @@ async function loadSlotPasswordData(venue: { id: string; bookAheadDays: number; 
           passwordLogs: true,
         },
       }),
+      siteSyncStatus(venue.id),
     ])
     const sendCount = (k: string) => logCounts.find((c) => c.sendStatus === k)?._count._all ?? 0
     const open = openOffsetMinutes(rule)
@@ -145,6 +147,14 @@ async function loadSlotPasswordData(venue: { id: string; bookAheadDays: number; 
       futureSlots,
       lineSent: sendCount('SENT'),
       lineFailed: sendCount('FAILED'),
+      syncFailing: sync.failing,
+      syncLabel: !sync.enabled
+        ? '未設定 IoT Gateway（密碼只存在雲端，不會送到門鎖）'
+        : sync.failing && sync.lastFailure
+          ? `最近一次推送失敗（${formatDateTime(sync.lastFailure.createdAt)}）：${String((sync.lastFailure.detail as { error?: string } | null)?.error ?? '未知錯誤')}`
+          : sync.lastSuccess
+            ? `已同步，版本 ${String((sync.lastSuccess.detail as { rev?: number } | null)?.rev ?? '—')}（${formatDateTime(sync.lastSuccess.createdAt)}）`
+            : '尚無同步紀錄',
     }
     const records: SlotRecord[] = slots.map((s) => ({
       id: s.id,

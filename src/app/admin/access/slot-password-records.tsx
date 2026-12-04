@@ -39,6 +39,9 @@ export interface SlotStats {
   futureSlots: number
   lineSent: number
   lineFailed: number
+  /** 門鎖同步（推送到場館電腦）：與「已產生密碼」分開 */
+  syncLabel: string
+  syncFailing: boolean
 }
 
 const STATUS_LABEL: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'gray' | 'blue' }> = {
@@ -91,6 +94,7 @@ export function SlotPasswordRecords({ stats, records }: { stats: SlotStats; reco
           <div><dt className="text-muted">未來密碼時段</dt><dd>{stats.futureSlots} 個</dd></div>
           <div><dt className="text-muted">LINE 發送成功</dt><dd className="text-emerald-700">{stats.lineSent} 筆</dd></div>
           <div><dt className="text-muted">LINE 發送失敗</dt><dd className={stats.lineFailed ? 'text-red-700' : ''}>{stats.lineFailed} 筆</dd></div>
+          <div className="col-span-2"><dt className="text-muted">門鎖同步（場館電腦）</dt><dd className={stats.syncFailing ? 'font-semibold text-red-700' : ''}>{stats.syncLabel}</dd></div>
         </dl>
       </div>
 

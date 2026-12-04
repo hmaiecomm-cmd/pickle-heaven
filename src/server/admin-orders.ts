@@ -6,6 +6,7 @@ import { activityTimeLabel } from '@/lib/activity-shared'
 import { addDays, formatRange, isValidDateString, taipeiDateString, taipeiMinuteOfDay, taipeiToUtc } from '@/lib/time'
 import { getRefundOptions } from './refund-service'
 import { invoiceIntegration } from './invoice-service'
+import { expireStaleBookings } from './booking-service'
 
 /**
  * 交易管理：訂場與活動訂單的搜尋、列表、明細。
@@ -172,6 +173,8 @@ export function invoiceStatusOf(invoices: { status: string; providerStatus: stri
 
 export async function listOrders(raw: unknown) {
   const q = orderQuerySchema.parse(raw ?? {})
+  // 逾時未付款的訂單先轉為 EXPIRED 並釋放時段，後台不必等每日排程
+  await expireStaleBookings()
   const where = buildWhere(q)
   const [total, rows] = await Promise.all([
     prisma.booking.count({ where }),

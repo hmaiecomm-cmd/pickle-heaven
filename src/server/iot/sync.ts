@@ -37,14 +37,35 @@ export async function pushSitePlan(venueId: string): Promise<{ siteId: string; r
   }
 }
 
-/** 不讓 IoT 失敗影響訂單、後台操作本身 */
+/** 不讓 IoT 失敗影響訂單、後台操作本身；新版本與失敗都寫入稽核紀錄，後台據此區分「已產生密碼」與「已同步到場館」 */
 export async function pushSitePlanSafe(venueId: string) {
   try {
-    return await pushSitePlan(venueId)
+    const r = await pushSitePlan(venueId)
+    if (r?.changed) await recordSync(venueId, 'IOT_PLAN_PUSHED', { siteId: r.siteId, rev: r.rev })
+    return r
   } catch (err) {
     console.error('[iot] 推送場館計畫失敗', venueId, err)
+    await recordSync(venueId, 'IOT_PLAN_PUSH_FAILED', { error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300) })
     return null
   }
+}
+
+async function recordSync(venueId: string, action: 'IOT_PLAN_PUSHED' | 'IOT_PLAN_PUSH_FAILED', detail: Record<string, unknown>) {
+  try {
+    await prisma.auditLog.create({ data: { actor: 'system:iot-sync', action, target: `venue:${venueId}`, detail: { venueId, ...detail } } })
+  } catch (err) {
+    console.error('[iot] 寫入同步紀錄失敗', venueId, err)
+  }
+}
+
+/** 最近一次成功與失敗的推送，供後台顯示門鎖同步狀態 */
+export async function siteSyncStatus(venueId: string) {
+  const [ok, failed] = await Promise.all(
+    (['IOT_PLAN_PUSHED', 'IOT_PLAN_PUSH_FAILED'] as const).map((action) =>
+      prisma.auditLog.findFirst({ where: { action, target: `venue:${venueId}` }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, detail: true } }),
+    ),
+  )
+  return { enabled: iotEnabled(), lastSuccess: ok, lastFailure: failed, failing: !!failed && (!ok || failed.createdAt > ok.createdAt) }
 }
 
 export async function pushAllSitePlans() {

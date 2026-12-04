@@ -3122,6 +3122,8 @@ model InventoryTransaction {
   vendor         String?
   /// 備註
   note           String?
+  /// 操作人員（後台帳號；系統自動處理時為 system:原因，顧客操作時為 customer:會員ID）
+  operator       String?
 
   createdAt DateTime @default(now())
 

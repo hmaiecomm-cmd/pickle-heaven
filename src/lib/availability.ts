@@ -264,15 +264,10 @@ export async function getCart(cartToken: string | null): Promise<CartDTO> {
     activityItems = []
   }
 
-  let productItems: CartProductItemDTO[] = []
-  try {
-    productItems = await getCartProductItems(cartToken)
-  } catch (err) {
-    console.error('[cart] 讀取商品項目失敗', { cartToken, error: err instanceof Error ? err.message : String(err) })
-    productItems = []
-  }
+  // 商品由商城購物車（/shop/cart）另外結帳，不併入場地與活動訂單的金額
+  const productItems: CartProductItemDTO[] = []
 
-  const subtotal = items.reduce((sum, i) => sum + i.price, 0) + activityItems.reduce((sum, i) => sum + i.amount, 0) + productItems.reduce((sum, i) => sum + i.subtotal, 0)
+  const subtotal = items.reduce((sum, i) => sum + i.price, 0) + activityItems.reduce((sum, i) => sum + i.amount, 0)
   const all = [...items.map((i) => i.expiresAt), ...activityItems.map((i) => i.expiresAt)]
   const expiresAt = all.length > 0 ? all.sort()[0] : null
 
@@ -333,38 +328,6 @@ async function getCartActivityItems(cartToken: string, nowMs: number): Promise<C
     })
   } catch (err) {
     console.error('[cart] 查詢活動報名失敗', { cartToken, error: err instanceof Error ? err.message : String(err) })
-    return []
-  }
-}
-
-/** 購物車中的商品項目 */
-async function getCartProductItems(cartToken: string): Promise<CartProductItemDTO[]> {
-  try {
-    const items = await prisma.cartProduct.findMany({
-      where: { cartToken },
-      include: { product: true },
-      orderBy: { createdAt: 'asc' },
-    })
-
-    return items.map((item) => {
-      try {
-        return {
-          id: item.id,
-          productId: item.product.id,
-          productName: item.product.name || '(無名稱)',
-          productSku: item.product.sku || '',
-          imageUrl: item.product.imageUrl || null,
-          quantity: item.quantity ?? 1,
-          unitPrice: item.product.price ?? 0,
-          subtotal: (item.product.price ?? 0) * (item.quantity ?? 1),
-        }
-      } catch (err) {
-        console.error('[cart] 處理商品項目失敗', { itemId: item.id, error: err instanceof Error ? err.message : String(err) })
-        throw err
-      }
-    })
-  } catch (err) {
-    console.error('[cart] 查詢購物車商品失敗', { cartToken, error: err instanceof Error ? err.message : String(err) })
     return []
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/session'
 import { prisma } from '@/lib/db'
+import { cancelProductOrder, ShopError } from '@/server/shop-inventory'
 
 /**
  * GET /api/orders/status/:orderId
@@ -146,79 +147,26 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (orderType === 'product') {
-      const order = await prisma.productOrder.findUnique({
-        where: { id: orderId },
-        include: { items: true, refunds: true },
-      })
-
+      const order = await prisma.productOrder.findUnique({ where: { id: orderId }, include: { items: true, refunds: true } })
       if (!order || order.userId !== user.id) {
         return NextResponse.json({ error: '訂單不存在或無權限' }, { status: 404 })
       }
-
-      // 檢查是否可以取消
       if (!['PENDING', 'PAID'].includes(order.status)) {
         return NextResponse.json({ error: '此訂單無法取消' }, { status: 400 })
       }
-
-      // 更新訂單狀態
-      const updated = await prisma.productOrder.update({
-        where: { id: orderId },
-        data: {
-          status: 'CANCELLED',
-          cancelledAt: new Date(),
-        },
-      })
-
-      // 建立退款記錄
-      if (order.paymentStatus === 'SUCCESS' && order.total > 0) {
-        await prisma.productRefund.create({
-          data: {
-            orderId,
-            reason: reason || 'User cancelled',
-            amount: order.total,
-            status: 'PENDING',
-          },
+      const operator = `customer:${user.id}`
+      let paid = false
+      try {
+        await prisma.$transaction(async (tx) => {
+          paid = (await cancelProductOrder(tx, order, reason || '顧客取消', operator)).paid
+          await tx.auditLog.create({ data: { actor: operator, action: 'PRODUCT_ORDER_CANCEL', target: `product-order:${order.id}`, detail: { code: order.code, reason: reason || null } } })
         })
+      } catch (e) {
+        if (e instanceof ShopError) return NextResponse.json({ error: e.message }, { status: 400 })
+        throw e
       }
-
-      // 回沖保留庫存
-      for (const item of order.items) {
-        if (!item.productId) continue
-
-        const productId = item.productId
-
-        const inventory = await prisma.productInventory.findUnique({
-          where: { productId },
-        })
-
-        if (inventory) {
-          await prisma.productInventory.update({
-            where: { id: inventory.id },
-            data: {
-              reservedQuantity: { decrement: item.quantity },
-              availableQuantity: { increment: item.quantity },
-            },
-          })
-
-          // 記錄異動
-          await prisma.inventoryTransaction.create({
-            data: {
-              inventoryId: inventory.id,
-              type: 'UNRESERVATION',
-              quantity: item.quantity,
-              balanceAfter: inventory.currentQuantity,
-              orderReference: order.code,
-              note: `訂單 ${order.code} 取消，庫存回沖`,
-            },
-          })
-        }
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: '訂單已取消，已建立退款申請',
-        order: updated,
-      })
+      const updated = await prisma.productOrder.findUnique({ where: { id: orderId } })
+      return NextResponse.json({ success: true, message: paid ? '訂單已取消，已建立退款申請' : '訂單已取消', order: updated })
     }
 
     return NextResponse.json({ error: '無效的訂單類型' }, { status: 400 })

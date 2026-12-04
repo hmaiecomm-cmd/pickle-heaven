@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { pagePermission } from '@/lib/admin-auth'
 import { prisma } from '@/lib/db'
+import { ProductOrderActionError, runProductOrderAction } from '@/server/product-orders-admin'
+import { expireStaleProductOrders } from '@/server/shop-inventory'
 
 /**
  * GET /api/admin/product-orders
@@ -11,6 +13,8 @@ export async function GET(request: NextRequest) {
     if ((await pagePermission('marketing')) === 'forbidden') {
       return NextResponse.json({ error: '無權限' }, { status: 403 })
     }
+
+    await expireStaleProductOrders()
 
     const { searchParams } = new URL(request.url)
     const q = searchParams.get('q') || ''
@@ -70,80 +74,40 @@ export async function GET(request: NextRequest) {
  */
 export async function PATCH(request: NextRequest) {
   try {
-    if ((await pagePermission('marketing')) === 'forbidden') {
+    const ctx = await pagePermission('marketing')
+    if (ctx === 'forbidden') {
       return NextResponse.json({ error: '無權限' }, { status: 403 })
     }
 
-    const { searchParams } = new URL(request.url)
-    const orderId = searchParams.get('id')
-    const body = await request.json()
-    const { shippingStatus, trackingNumber, shippingMethod } = body
-
+    const orderId = new URL(request.url).searchParams.get('id')
+    const { shippingStatus, trackingNumber, shippingMethod } = await request.json()
     if (!orderId) {
       return NextResponse.json({ error: '缺少訂單 ID' }, { status: 400 })
     }
 
-    const order = await prisma.productOrder.findUnique({
-      where: { id: orderId },
-      include: { items: { include: { product: true } } },
-    })
-
-    if (!order) {
-      return NextResponse.json({ error: '訂單不存在' }, { status: 404 })
+    // 與商品訂單頁的操作共用同一套狀態與庫存規則（出貨扣庫存只會發生一次）
+    const action =
+      shippingStatus === 'SHIPPED' ? ({ action: 'MARK_SHIPPED', shippingCompany: shippingMethod, trackingNumber } as const)
+      : shippingStatus === 'DELIVERED' ? ({ action: 'MARK_DELIVERED' } as const)
+      : shippingStatus === 'PROCESSING' ? ({ action: 'START_PROCESSING' } as const)
+      : null
+    if (!action) {
+      return NextResponse.json({ error: '不支援的出貨狀態' }, { status: 400 })
     }
 
-    // 標記出貨時，自動扣除庫存
-    if (shippingStatus === 'SHIPPED') {
-      for (const item of order.items) {
-        if (!item.productId) continue
-
-        const inventory = await prisma.productInventory.findUnique({
-          where: { productId: item.productId },
-        })
-
-        if (inventory) {
-          // 扣除目前庫存、取消預留
-          await prisma.productInventory.update({
-            where: { id: inventory.id },
-            data: {
-              currentQuantity: { decrement: item.quantity },
-              reservedQuantity: { decrement: item.quantity },
-              availableQuantity: { decrement: item.quantity },
-            },
-          })
-
-          // 記錄出貨異動
-          await prisma.inventoryTransaction.create({
-            data: {
-              inventoryId: inventory.id,
-              type: 'OUTBOUND',
-              quantity: -item.quantity,
-              balanceAfter: inventory.currentQuantity - item.quantity,
-              orderReference: order.code,
-              note: `訂單 ${order.code} 出貨`,
-            },
-          })
-        }
+    try {
+      await runProductOrderAction(orderId, action, ctx.username)
+    } catch (e) {
+      if (e instanceof ProductOrderActionError) {
+        return NextResponse.json({ error: e.message }, { status: e.message === '訂單不存在' ? 404 : 400 })
       }
+      throw e
     }
 
-    // 更新訂單
-    const updated = await prisma.productOrder.update({
+    const updated = await prisma.productOrder.findUnique({
       where: { id: orderId },
-      data: {
-        shippingStatus,
-        trackingNumber: trackingNumber || undefined,
-        shippingMethod: shippingMethod || undefined,
-        shippedAt: shippingStatus === 'SHIPPED' ? new Date() : undefined,
-        deliveredAt: shippingStatus === 'DELIVERED' ? new Date() : undefined,
-      },
-      include: {
-        items: { include: { product: true } },
-        payments: true,
-        refunds: true,
-      },
+      include: { items: { include: { product: true } }, payments: true, refunds: true },
     })
-
     return NextResponse.json(updated)
   } catch (error) {
     console.error('[API] PATCH /admin/product-orders error:', error)

@@ -2,6 +2,7 @@ import 'server-only'
 import { Prisma, RegistrationStatus, SessionStatus } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { activeRestrictions } from './member-restrictions'
+import { seatsUsed } from './activity-service'
 
 /**
  * 球敘（Open Play）核心邏輯：報名、取消、候補遞補。
@@ -174,9 +175,8 @@ export async function joinSession(
       return { ok: false, reason: 'ALREADY_REGISTERED' }
     }
 
-    const confirmedCount = await tx.sessionRegistration.count({
-      where: { sessionId, status: RegistrationStatus.CONFIRMED },
-    })
+    // 與前台報名共用 seatsUsed：加總人數，並計入暫留中與待付款的名額，避免後台加人超賣
+    const used = (await seatsUsed([sessionId], { db: tx, excludeRegistrationId: existing?.id })).get(sessionId) ?? 0
 
     const limit = byOrganizer
       ? session.capacity
@@ -185,7 +185,7 @@ export async function joinSession(
     let status: RegistrationStatus
     let waitlistPosition: number | null = null
 
-    if (confirmedCount < limit) {
+    if (used < limit) {
       status = RegistrationStatus.CONFIRMED
     } else if (session.waitlistEnabled) {
       status = RegistrationStatus.WAITLISTED

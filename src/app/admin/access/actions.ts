@@ -89,6 +89,7 @@ export async function createManualGrantAction(_: any, form: FormData): Promise<a
       validFrom: grant.validFrom.toISOString(),
       validUntil: grant.validUntil.toISOString(),
       password: grant.password,
+      passwordError: grant.passwordError,
       note: grant.note,
     }
   } catch (err) {

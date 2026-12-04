@@ -1,10 +1,11 @@
 import 'server-only'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
-import { now } from '@/lib/time'
+import { now, taipeiDateString } from '@/lib/time'
 import { activeRestrictions } from './member-restrictions'
 import { generateCode, fingerprintCode, encryptCode, maskCode } from '@/server/slot-password-service'
 import { getOrCreateRule, effectiveMode, openOffsetMinutes, expireOffsetMinutes } from '@/server/slot-password-service'
+import { pushSitePlanSafe } from '@/server/iot/sync'
 
 /**
  * 門禁授權（業務層）。決定「誰、在什麼期間可以進入」，不直接操作門禁硬體。
@@ -152,6 +153,8 @@ export interface ManualGrantResult {
   validFrom: Date
   validUntil: Date
   password: string
+  /** 密碼產生失敗的原因；有值時 password 為空字串，不可提供給使用人 */
+  passwordError: string | null
   note?: string | null
 }
 
@@ -188,8 +191,9 @@ export async function createManualGrant(input: ManualGrantInput, actor: string):
     },
   })
 
-  // 為手動授權生成對應的門禁密碼
+  // 為手動授權生成對應的門禁密碼；失敗時回傳空密碼與原因，絕不顯示未儲存、不會同步到門鎖的密碼
   let password = ''
+  let passwordError: string | null = null
   try {
     const rule = await getOrCreateRule(input.venueId)
     const code = generateCode()
@@ -204,13 +208,14 @@ export async function createManualGrant(input: ManualGrantInput, actor: string):
     const expireAt = new Date(input.validUntil.getTime() + expireOffset * 60_000)
 
     // 創建 SlotPassword 記錄以綁定授權
-    const dateStr = input.validFrom.toISOString().split('T')[0]
+    const dateStr = taipeiDateString(input.validFrom)
     const slotPassword = await prisma.slotPassword.create({
       data: {
         venueId: input.venueId,
         ruleId: rule.id,
         slotDate: dateStr,
-        slotType: 'MANUAL_GRANT',
+        // 每筆授權獨立一組，避免同日多筆手動授權撞到 (venueId, slotDate, slotType) 唯一鍵
+        slotType: `MANUAL_GRANT:${grant.id}`,
         slotStartAt: input.validFrom,
         slotEndAt: input.validUntil,
         codeHash,
@@ -235,10 +240,10 @@ export async function createManualGrant(input: ManualGrantInput, actor: string):
     }
 
     password = code
+    await pushSitePlanSafe(input.venueId)
   } catch (err) {
-    console.error('[manual-grant] 密碼生成失敗', err)
-    // 密碼生成失敗仍然返回授權，但使用備用密碼
-    password = generateCode()
+    console.error('[manual-grant] 密碼生成失敗', grant.id, err instanceof Error ? err.message : err)
+    passwordError = '授權已建立，但門禁密碼產生失敗，請撤銷這筆授權後重新建立'
   }
 
   return {
@@ -248,6 +253,7 @@ export async function createManualGrant(input: ManualGrantInput, actor: string):
     validFrom: input.validFrom,
     validUntil: input.validUntil,
     password,
+    passwordError,
     note: input.note?.trim() || undefined,
   }
 }
