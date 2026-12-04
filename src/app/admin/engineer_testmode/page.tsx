@@ -1,12 +1,12 @@
 /**
- * 工程測試頁 — /admin/engineer_testmode
+ * 地端 IoT 控制與監控中心 — /admin/engineer_testmode
  *
- * 1. 一鍵切換連線對象：實體 IoT PC ↔ 網頁模擬器（場館 siteCode / siteCode-sim）
- * 2. 鏡像：目前連線對象回報的 16 路、門鎖、硬體、攝影機
- * 3. 下行參數：平台推給場館的計畫與指令；上行：Gateway 流量；錯誤 log
+ * 1. 控制與監控中心：今日預約時間軸、球場與公共設備的排程狀態對照場館回報的實際狀態、經 Gateway 下指令
+ * 2. 一鍵切換連線對象：實體 IoT PC ↔ 網頁模擬器（場館 siteCode / siteCode-sim）
+ * 3. 鏡像、下行參數、上行／下行流量、錯誤 log、攝影機
  * 4. 測試台：從雲端對場館電腦跑 20 多個情境（含邊界與故障）
  *
- * 日常操作仍在 /admin/devices、/admin/control、/admin/monitor?tab=cameras。
+ * 所有資料與指令都經 /api/admin/engineer → IoT Gateway，瀏覽器不直接連場館電腦。
  */
 
 import type { Metadata } from 'next'
@@ -16,7 +16,7 @@ import { iotGatewayConfig } from '@/server/iot/gateway-client'
 import { engineerVenues } from '@/server/iot/engineer'
 import { EngineerClient } from './engineer-client'
 
-export const metadata: Metadata = { title: '工程測試（IoT 場館電腦）' }
+export const metadata: Metadata = { title: '智慧球場 IoT 控制與監控中心' }
 export const dynamic = 'force-dynamic'
 
 export default async function EngineerTestModePage() {
@@ -25,7 +25,10 @@ export default async function EngineerTestModePage() {
   const venues = await engineerVenues(ctx)
   return (
     <div>
-      <PageTitle title="工程測試（IoT 場館電腦）" desc="切換實體場館電腦／網頁模擬器、看場館收到的參數與回報、跑測試情境。日常操作請用設備總覽、手動控制中心與即時監控。" />
+      <PageTitle
+        title="智慧球場 IoT 控制與監控中心"
+        desc="今日預約、球場與公共設備的即時狀態與控制；切換網頁模擬器／實體場館電腦、檢視場館回報、跑測試情境。"
+      />
       <EngineerClient venues={venues} configured={iotGatewayConfig() !== null} gatewayUrl={iotGatewayConfig()?.url ?? null} />
     </div>
   )

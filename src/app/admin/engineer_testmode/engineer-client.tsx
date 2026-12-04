@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CommandRecord, EdgeCommand, MediaSessionInfo, TrafficEntry } from '@gh/iot-contract'
 import { HlsPlayer } from '@/components/admin/hls-player'
-import { DeviceControlPanel } from './device-control-panel'
+import { IotDashboardClient } from './iot-dashboard-client'
 import { Bench, SCENARIOS, type Overview, type Scenario } from './bench'
 
 type Target = 'LIVE' | 'SIMULATOR'
@@ -15,7 +15,7 @@ interface Venue {
 }
 
 const TABS = [
-  { id: 'control', label: '🎮 設備控制' },
+  { id: 'dashboard', label: '控制與監控中心' },
   { id: 'mirror', label: '場館鏡像' },
   { id: 'down', label: '下行參數' },
   { id: 'traffic', label: '上行／下行流量' },
@@ -44,7 +44,7 @@ async function api<T = any>(path: string, init?: RequestInit): Promise<T> {
 
 export function EngineerClient({ venues, configured, gatewayUrl }: { venues: Venue[]; configured: boolean; gatewayUrl: string | null }) {
   const [venueId, setVenueId] = useState(venues[0]?.id ?? '')
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('mirror')
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('dashboard')
   const [ov, setOv] = useState<Overview | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -137,7 +137,7 @@ export function EngineerClient({ venues, configured, gatewayUrl }: { venues: Ven
         ))}
       </div>
 
-      {tab === 'control' && <DeviceControlPanel circuits={ov?.plan?.circuits} overrides={ov?.plan?.overrides} />}
+      {tab === 'dashboard' && <IotDashboardClient ov={ov} target={target} q={q} post={post} />}
       {tab === 'mirror' && <Mirror ov={ov} post={post} target={target} q={q} />}
       {tab === 'down' && <Downlink ov={ov} q={q} post={post} />}
       {tab === 'traffic' && <Traffic q={q} />}

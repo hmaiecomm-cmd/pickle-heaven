@@ -2,7 +2,7 @@ import 'server-only'
 import type { EdgeCommand, SiteSummary, TrafficEntry, CommandRecord } from '@gh/iot-contract'
 import type { AdminContext } from '@/lib/admin-auth'
 import { clientFor } from '@/lib/db'
-import { now } from '@/lib/time'
+import { now, taipeiDateString, taipeiToUtc } from '@/lib/time'
 import { GatewayError, gateway, iotGatewayConfig } from './gateway-client'
 import { buildSitePlan } from './site-plan'
 import { normalizeTarget, siteIdFor, type IotTarget } from './site-id'
@@ -120,6 +120,41 @@ export async function errorsView(ctx: AdminContext, v: EngineerVenue) {
     }),
   ])
   return { traffic: traffic.slice(0, 100), commands: commands.slice(0, 100), events }
+}
+
+const COURT_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
+const maskName = (s: string | null | undefined) => (s ? `${s.slice(0, 1)}${'○'.repeat(Math.max(1, Math.min(2, s.length - 1)))}` : null)
+
+/** 控制中心：今天（台北時間）各球場的場地占用，來源與場館計畫相同（Reservation） */
+export async function todayView(ctx: AdminContext, v: EngineerVenue) {
+  const db = clientFor(ctx.tenant)
+  const at = now()
+  const day = taipeiDateString(at)
+  const from = taipeiToUtc(day, 0)
+  const to = taipeiToUtc(day, 1440)
+  // 與 buildSitePlan 相同：只取 active 球場，依 sortOrder 對應 A、B…
+  const courts = await db.court.findMany({ where: { venueId: v.id, active: true }, orderBy: { sortOrder: 'asc' }, select: { id: true, name: true, status: true } })
+  const rows = await db.reservation.findMany({
+    where: { courtId: { in: courts.map((c) => c.id) }, startsAt: { lt: to }, endsAt: { gt: from }, status: { in: ['BOOKED', 'EVENT', 'BLOCKED'] } },
+    orderBy: { startsAt: 'asc' },
+    select: { id: true, courtId: true, startsAt: true, endsAt: true, status: true, booking: { select: { code: true, status: true, paidAt: true, contactName: true } } },
+  })
+  return {
+    serverTime: at.toISOString(),
+    date: day,
+    courts: courts.map((c, i) => ({ id: c.id, name: c.name, letter: COURT_LETTERS[i] ?? String(i + 1), status: c.status })),
+    reservations: rows.map((r) => ({
+      id: r.id,
+      courtId: r.courtId,
+      start: r.startsAt.toISOString(),
+      end: r.endsAt.toISOString(),
+      kind: r.status,
+      bookingCode: r.booking?.code ?? null,
+      bookingStatus: r.booking?.status ?? null,
+      paid: !!r.booking?.paidAt,
+      contact: maskName(r.booking?.contactName),
+    })),
+  }
 }
 
 export async function mediaView(v: EngineerVenue) {
