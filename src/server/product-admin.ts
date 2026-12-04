@@ -186,7 +186,7 @@ export async function createProduct(ctxVenueId: string | null, input: Record<str
 }
 
 export async function updateProduct(id: string, input: Record<string, unknown>) {
-  const current = await prisma.product.findUnique({ where: { id }, select: { sourceType: true, supplierId: true, externalUrl: true, supplierReviewStatus: true } })
+  const current = await prisma.product.findUnique({ where: { id }, select: { sourceType: true, supplierId: true, externalUrl: true, supplierReviewStatus: true, published: true } })
   if (!current) throw new ProductInputError('商品不存在')
   const data: Record<string, unknown> = await parseSource(input, current)
   if ('name' in input) data.name = text(input.name, '商品名稱')
@@ -199,9 +199,11 @@ export async function updateProduct(id: string, input: Record<string, unknown>) 
   if ('price' in input) data.price = money(input.price, '售價')
   if ('msrp' in input) data.msrp = optionalMoney(input.msrp, '原價')
   if ('description' in input) data.description = optionalText(input.description)
+  // 以「改完之後」是否上架判斷，避免把已上架商品改成供應商來源而繞過限制
+  const willBePublished = 'published' in input ? input.published === true : current.published
+  if (willBePublished) assertCanPublish((data.sourceType as SourceType | undefined) ?? current.sourceType, current.supplierReviewStatus)
   if ('published' in input) {
     const on = input.published === true
-    if (on) assertCanPublish((data.sourceType as SourceType | undefined) ?? current.sourceType, current.supplierReviewStatus)
     Object.assign(data, { published: on, visible: on, status: on ? 'ACTIVE' : 'INACTIVE' })
   }
   return prisma.product.update({ where: { id }, data, include: { images: { orderBy: { sortOrder: 'asc' } }, inventory: true } })

@@ -259,6 +259,23 @@ describe('第三方供應商第一階段：供應商管理 → 授權 → 商品
     assert.equal(own.supplierId, null, '改回自有商品時清除供應商')
   })
 
+  test('已上架的自有商品不能直接改成供應商／聯盟來源；下架後才可以改', async () => {
+    const s = await newSupplier()
+    const p = await products.createProduct(null, { name: '上架中', sku: `${tag}-PUB`, categoryId, price: 300 })
+    await products.updateProduct(p.id, { published: true })
+    await assert.rejects(products.updateProduct(p.id, { sourceType: 'SUPPLIER', supplierId: s.id }), /還不能上架/)
+    await assert.rejects(products.updateProduct(p.id, { sourceType: 'AFFILIATE', externalUrl: 'https://example.com/x' }), /還不能上架/)
+    const still = await prisma.product.findUniqueOrThrow({ where: { id: p.id } })
+    assert.equal(still.sourceType, 'OWN')
+    assert.equal(still.published, true)
+    const renamed = await products.updateProduct(p.id, { name: '上架中改名' })
+    assert.equal(renamed.name, '上架中改名', '已上架自有商品的一般編輯不受影響')
+    await assert.rejects(products.updateProduct(p.id, { published: false, sourceType: 'SUPPLIER' }), /選擇供應商/)
+    const off = await products.updateProduct(p.id, { published: false, sourceType: 'SUPPLIER', supplierId: s.id })
+    assert.equal(off.sourceType, 'SUPPLIER')
+    assert.equal(off.published, false)
+  })
+
   test('25. 既有自有商品：新增、上架流程不受影響', async () => {
     const p = await products.createProduct(null, { name: '自有毛巾', sku: `${tag}-OWN`, categoryId, price: 200, initialStock: 5 })
     assert.equal(p.sourceType, 'OWN')
