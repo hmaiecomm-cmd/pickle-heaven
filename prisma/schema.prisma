@@ -3609,6 +3609,9 @@ model SupplierProductImport {
   supplierCost      Int? // 採購成本價
   supplierStock     Int? // 供應商端庫存
   supplierListed    Boolean @default(true) // 供應商端是否上架
+  suggestedPrice    Int? // 供應商售價（網頁或 API 上的售價）
+  listPrice         Int? // 供應商原價（劃線價）
+  sourceUrl         String? // 從網址匯入時的商品頁
 
   // 原始回傳資料
   rawData           Json // 供應商 API 完整回傳
@@ -3689,6 +3692,12 @@ model Supplier {
   // 佣金
   commissionType  CommissionType       @default(PERCENTAGE)
   commissionRate  Int                  @default(0) // 百分比 × 100 或固定金額
+
+  // 售價預設規則（審核導入商品時帶出建議售價）
+  pricingMode     String               @default("SUPPLIER_PRICE") // SUPPLIER_PRICE / COST_MARKUP
+  pricingValue    Int                  @default(0) // 萬分比：SUPPLIER_PRICE 為加減（-1000＝9 折），COST_MARKUP 為加成
+  priceRoundTo    Int                  @default(10) // 售價無條件進位到幾元；1＝不取整
+  defaultCostRate Int? // 預設成本＝供應商售價 × 萬分比；空值＝不推算
 
   // 連線監測
   lastConnectionAt DateTime?

@@ -2,6 +2,7 @@ import 'server-only'
 import type { Prisma, Supplier, SupplierImportStatus, SupplierStatus } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { encryptSecret, getSecret, maskSecret } from '@/lib/supplier-encryption'
+import { PRICING_MODES, suggestSalePrice } from '@/lib/supplier-pricing'
 import { insertProduct, prepareProduct, resolveVenueId } from '@/server/product-admin'
 
 export class SupplierInputError extends Error {}
@@ -139,6 +140,10 @@ function parseFields(input: Record<string, unknown>, creating: boolean): Partial
     d.commissionRate = optInt(input.commissionRate, '平台佣金', 0, 1_000_000) ?? 0
   }
   if (has('remark')) d.remark = optText(input.remark, '備註', 2000)
+  if (has('pricingMode')) d.pricingMode = input.pricingMode === undefined ? 'SUPPLIER_PRICE' : oneOf(input.pricingMode, PRICING_MODES, '售價規則')
+  if (has('pricingValue')) d.pricingValue = optInt(input.pricingValue, '售價加減比例', -9_000, 100_000) ?? 0
+  if (has('priceRoundTo')) d.priceRoundTo = optInt(input.priceRoundTo, '售價進位單位', 1, 1_000) ?? 10
+  if (has('defaultCostRate')) d.defaultCostRate = optInt(input.defaultCostRate, '預設成本比例', 0, 10_000)
 
   if (d.cooperationStartDate && d.cooperationEndDate && d.cooperationEndDate < d.cooperationStartDate) {
     throw new SupplierInputError('合作結束日期不能早於開始日期')
@@ -264,8 +269,8 @@ export async function approveImport(id: string, input: Record<string, unknown>, 
     name: input.name ?? imp.name,
     sku: input.sku ?? `${imp.supplier.code}-${imp.externalProductId}${suffix}`.slice(0, 50),
     categoryId: input.categoryId,
-    price: input.price,
-    msrp: input.msrp,
+    price: input.price ?? suggestSalePrice(imp.supplier, imp) ?? undefined,
+    msrp: input.msrp ?? imp.listPrice ?? undefined,
     description: imp.description,
     initialStock: imp.supplierStock ?? 0,
     initialStockNote: '供應商商品導入：供應商庫存快照',

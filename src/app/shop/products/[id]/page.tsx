@@ -98,7 +98,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
 
-            <p className="text-zinc-700 leading-relaxed">
+            <p className="whitespace-pre-line text-zinc-700 leading-relaxed">
               {product.description ?? ''}
             </p>
 

@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { AUTH_TYPE, INTEGRATION_MODE, SETTLEMENT_CYCLE, bpToPercent, percentToBp } from '@/lib/supplier-labels'
+import { PRICING_MODE_LABEL, describeRule, estimateCost, suggestSalePrice } from '@/lib/supplier-pricing'
 
 export interface SupplierDTO {
   id: string
@@ -30,6 +31,10 @@ export interface SupplierDTO {
   afterSalesResponsibility: string | null
   commissionType: string
   commissionRate: number
+  pricingMode: string
+  pricingValue: number
+  priceRoundTo: number
+  defaultCostRate: number | null
   lastConnectionAt: string | null
   lastSyncAt: string | null
   lastSuccessAt: string | null
@@ -89,8 +94,13 @@ function initialValues(s?: SupplierDTO) {
     commissionType: s?.commissionType ?? 'PERCENTAGE',
     commissionRate: s ? (s.commissionType === 'PERCENTAGE' ? bpToPercent(s.commissionRate) : String(s.commissionRate)) : '',
     remark: s?.remark ?? '',
+    pricingMode: s?.pricingMode ?? 'SUPPLIER_PRICE',
+    pricingValue: s ? bpToPercent(s.pricingValue) : '0',
+    priceRoundTo: String(s?.priceRoundTo ?? 10),
+    defaultCostRate: s?.defaultCostRate != null ? bpToPercent(s.defaultCostRate) : '',
   }
 }
+
 
 export function SupplierForm({ supplier, onSaved, onCancel }: { supplier?: SupplierDTO; onSaved: (s: SupplierDTO) => void; onCancel?: () => void }) {
   const [v, setV] = React.useState(() => initialValues(supplier))
@@ -107,7 +117,15 @@ export function SupplierForm({ supplier, onSaved, onCancel }: { supplier?: Suppl
     setError(null)
     try {
       const rate = v.commissionType === 'PERCENTAGE' ? percentToBp(v.commissionRate) : v.commissionRate.trim() === '' ? null : Number(v.commissionRate)
-      const body = { ...v, defaultLeadDays: v.defaultLeadDays === '' ? null : Number(v.defaultLeadDays), commissionRate: rate, secrets }
+      const body = {
+        ...v,
+        defaultLeadDays: v.defaultLeadDays === '' ? null : Number(v.defaultLeadDays),
+        commissionRate: rate,
+        pricingValue: percentToBp(v.pricingValue) ?? 0,
+        priceRoundTo: v.priceRoundTo === '' ? null : Number(v.priceRoundTo),
+        defaultCostRate: percentToBp(v.defaultCostRate),
+        secrets,
+      }
       const saved = supplier
         ? await api<SupplierDTO>(`/api/admin/suppliers/${supplier.id}`, { method: 'PATCH', body: JSON.stringify(body) })
         : await api<SupplierDTO>('/api/admin/suppliers', { method: 'POST', body: JSON.stringify(body) })
@@ -212,6 +230,24 @@ export function SupplierForm({ supplier, onSaved, onCancel }: { supplier?: Suppl
         <Field label="備註" wide><textarea value={v.remark} onChange={set('remark')} rows={2} className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm" /></Field>
       </Section>
 
+      <Section title="售價預設規則（審核導入商品時自動帶出建議售價）">
+        <Field label="售價規則">
+          <select value={v.pricingMode} onChange={set('pricingMode')} className={inputCls}>
+            {Object.entries(PRICING_MODE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </Field>
+        <Field label={v.pricingMode === 'COST_MARKUP' ? '成本加成（%）' : '售價加減（%，負數為打折，例如 -10 為 9 折）'}>
+          <input type="number" step={0.01} value={v.pricingValue} onChange={set('pricingValue')} className={inputCls} />
+        </Field>
+        <Field label="售價進位到（元，1＝不進位）">
+          <input type="number" min={1} max={1000} value={v.priceRoundTo} onChange={set('priceRoundTo')} className={inputCls} />
+        </Field>
+        <Field label="預設成本＝供應商售價的（%，留空＝不推算，審核時手動填）">
+          <input type="number" min={0} max={100} step={0.01} value={v.defaultCostRate} onChange={set('defaultCostRate')} className={inputCls} placeholder="例如 70" />
+        </Field>
+        <PricingExample v={v} />
+      </Section>
+
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <div className="flex justify-end gap-2">
         {onCancel && <button type="button" onClick={onCancel} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-50">取消</button>}
@@ -219,6 +255,27 @@ export function SupplierForm({ supplier, onSaved, onCancel }: { supplier?: Suppl
           {supplier ? '儲存' : '建立供應商'}
         </button>
       </div>
+    </div>
+  )
+}
+
+function PricingExample({ v }: { v: ReturnType<typeof initialValues> }) {
+  const rule = {
+    pricingMode: v.pricingMode,
+    pricingValue: percentToBp(v.pricingValue) ?? 0,
+    priceRoundTo: Number(v.priceRoundTo) || 1,
+    defaultCostRate: percentToBp(v.defaultCostRate),
+  }
+  const sample = { suggestedPrice: 7750, supplierCost: null }
+  const price = suggestSalePrice(rule, sample)
+  const cost = estimateCost(rule, sample)
+  return (
+    <div className="rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-600 sm:col-span-2">
+      <p>{describeRule(rule)}</p>
+      <p className="mt-1">
+        試算：供應商售價 NT$7,750 → 建議售價 {price != null ? `NT$${price.toLocaleString()}` : '無法計算（缺成本）'}・成本 {cost != null ? `NT$${cost.toLocaleString()}` : '未知'}
+        {price != null && cost != null ? `・毛利 NT$${(price - cost).toLocaleString()}` : ''}
+      </p>
     </div>
   )
 }

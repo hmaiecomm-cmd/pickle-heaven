@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <base href="/">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+  /* Windows 使用者預設以 80% 縮放顯示，避免高解析度下網站過大 */
+  (function () {
+    var nav = navigator;
+    var plat = (nav.userAgentData && nav.userAgentData.platform) || nav.platform || '';
+    var ua = nav.userAgent || '';
+    var isWindows = /Win/i.test(plat) || /Windows/i.test(ua) || /Win64|WOW64/i.test(ua);
+    if (isWindows) { document.documentElement.style.overflowX = 'hidden'; document.body.style.zoom = '0.8'; }
+  })();
+  </script>
+  <title>QD FIRE | Wika Sports</title>
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <meta name="description" content="QD FIRE 系列——匹克球拍精選商品。">
+  
+  <link rel="canonical" href="https://www.wikapb.com.tw/paddles/qd-fire">
+  <meta property="og:title" content="QD FIRE">
+  <meta property="og:description" content="專業匹克球裝備品牌，USAPA 與 UPA-A 雙認證球拍。">
+  <meta property="og:image" content="https://www.wikapb.com.tw/assets/logo.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.wikapb.com.tw/paddles/qd-fire">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Wika Sports 台灣">
+  <meta name="twitter:description" content="專業匹克球裝備品牌">
+  
+  
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "item": "https://www.wikapb.com.tw/", "name": "\u9996\u9801", "position": 1}, {"@type": "ListItem", "item": "https://www.wikapb.com.tw/paddles", "name": "\u5339\u514b\u7403\u62cd", "position": 2}, {"@type": "ListItem", "item": "https://www.wikapb.com.tw/paddles/qd-fire", "name": "QD FIRE", "position": 3}]}</script>
+
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261028">
+</head>
+<body>
+
+  <!-- ===== 公告欄 ===== -->
+  <div class="announcement-bar" id="announcementBar">
+    <span id="announcementText">載入中...</span>
+  </div>
+
+  <!-- ===== Header ===== -->
+  <header class="header" id="header">
+    <div class="container">
+      <a href="/" class="header-logo">
+        <img src="assets/logo.png" alt="Wika Sports" class="logo-img">
+        <span class="logo-text">Wika Sports 台灣</span>
+      </a>
+      <nav class="header-nav" id="mainNav">
+        <a href="/" data-nav="home">首頁</a>
+        
+        <a href="/paddles" data-nav="paddle">匹克球拍</a>
+        
+        <a href="/balls" data-nav="ball">專業匹克球</a>
+        
+        <a href="/accessories" data-nav="accessory">配件</a>
+        
+        <a href="/shoes" data-nav="shoes">球鞋</a>
+        
+        <a href="/apparel" data-nav="apparel">服飾</a>
+        
+        <a href="/athletes" data-nav="athletes">簽約選手</a>
+        
+        <a href="/technology" data-nav="technology">核心技術</a>
+        
+        <a href="/knowledge" data-nav="knowledge">知識百科</a>
+        
+      </nav>
+      <div class="header-actions">
+        <button class="header-icon-btn search-toggle-btn" onclick="toggleMobileSearch()" title="搜尋" style="display:none;">🔍</button>
+        <button class="header-icon-btn" onclick="location.href='/member'" id="userBtn" title="會員中心">👤</button>
+        <button class="header-icon-btn" onclick="toggleCart()" title="購物車">
+          🛒
+          <span class="cart-badge" id="cartBadge">0</span>
+        </button>
+        <button class="mobile-menu-toggle" onclick="toggleMobileMenu()" aria-label="選單">☰</button>
+      </div>
+    </div>
+    <!-- 手機版搜索列（第二列） -->
+    <div class="mobile-search-row" id="mobileSearchRow" style="display:none;">
+      <input type="text" placeholder="搜尋商品..." onkeyup="handleSearch(event)" id="mobileSearchInput">
+    </div>
+  </header>
+
+  <!-- ===== 主內容區 ===== -->
+  <main>
+    
+
+<style>
+  .series-chip {
+    display:inline-block;padding:8px 18px;border-radius:999px;border:1px solid var(--color-gray-200);
+    background:#fff;font-size:14px;font-weight:600;color:var(--color-gray-600);text-decoration:none;
+    transition:all .2s cubic-bezier(.16,1,.3,1);
+  }
+  .series-chip:hover { transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.08);color:var(--color-primary-600);border-color:var(--color-primary-300); }
+  .series-chip.active { background:var(--color-primary-600);color:#fff;border-color:var(--color-primary-600); }
+  .series-chip.active:hover { color:#fff; }
+</style>
+<div class="container" style="padding-top:24px;padding-bottom:60px;">
+
+  <!-- 麵包屑 -->
+  <nav style="font-size:13px;color:var(--color-gray-500);margin-bottom:16px;">
+    <a href="/" style="color:var(--color-gray-500);">首頁</a> ›
+    <span style="color:var(--color-gray-700);">QD FIRE</span>
+  </nav>
+
+  <h1 style="font-size:32px;font-weight:800;margin-bottom:8px;">QD FIRE</h1>
+  <p style="font-size:15px;color:var(--color-gray-500);margin-bottom:24px;">QD FIRE 系列——匹克球拍精選商品。</p>
+
+  <!-- 系列篩選 chips（有系列層才顯示） -->
+  
+  <div class="series-chips" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px;">
+    <a href="/paddles" class="series-chip ">全部</a>
+    
+    <a href="/paddles/qd-fire" class="series-chip active">QD FIRE</a>
+    
+    <a href="/paddles/qd-air" class="series-chip ">QD AIR</a>
+    
+    <a href="/paddles/bao-fire-2" class="series-chip ">Bao Fire 2</a>
+    
+    <a href="/paddles/predator" class="series-chip ">Predator</a>
+    
+    <a href="/paddles/next-x" class="series-chip ">NEXT-X</a>
+    
+    <a href="/paddles/qd-air-2" class="series-chip ">QD AIR 2</a>
+    
+    <a href="/paddles/qd-fire-2" class="series-chip ">QD FIRE 2</a>
+    
+  </div>
+  
+
+  <!-- 商品網格 -->
+  <div class="product-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:24px;">
+    
+    
+    
+    
+    
+    
+    <a href="/paddles/qd-fire-cream" style="text-decoration:none;color:inherit;">
+      <div class="product-card" style="background:white;border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--color-gray-200);transition:transform 0.2s,box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 8px 24px rgba(0,0,0,0.1)';" onmouseout="this.style.transform='';this.style.boxShadow='';">
+        <div style="aspect-ratio:1;background:var(--color-gray-50);display:flex;align-items:center;justify-content:center;padding:16px;position:relative;">
+          
+          <img src="assets/products/qd-fire-cream.jpg" alt="Wika QD FIRE 匹克球拍 – 奶油白 (16mm)" loading="lazy" style="max-width:100%;max-height:220px;object-fit:contain;">
+          
+          
+          <span style="position:absolute;top:8px;left:8px;background:var(--color-primary-600);color:white;padding:2px 8px;border-radius:var(--radius-full);font-size:11px;font-weight:600;">
+            熱銷
+          </span>
+          
+        </div>
+        <div class="product-card-body">
+          <h3 class="product-card-name">Wika QD FIRE 匹克球拍 – 奶油白 (16mm)</h3>
+          
+          <p style="font-size:12px;color:var(--color-gray-400);margin-bottom:8px;">QD FIRE 系列</p>
+          
+          <div class="product-card-price">
+            <span style="font-size:18px;font-weight:800;color:var(--color-primary-600);">NT$7,750</span>
+            
+            <span style="font-size:13px;color:var(--color-gray-400);text-decoration:line-through;">NT$8,250</span>
+            
+          </div>
+          
+          
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            
+            <span style="background:var(--color-gray-100);padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600;color:var(--color-gray-600);">USAP</span>
+            
+          </div>
+          
+        </div>
+      </div>
+    </a>
+    
+    
+    
+    
+    
+    
+    <a href="/paddles/qd-fire-darkorange" style="text-decoration:none;color:inherit;">
+      <div class="product-card" style="background:white;border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--color-gray-200);transition:transform 0.2s,box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 8px 24px rgba(0,0,0,0.1)';" onmouseout="this.style.transform='';this.style.boxShadow='';">
+        <div style="aspect-ratio:1;background:var(--color-gray-50);display:flex;align-items:center;justify-content:center;padding:16px;position:relative;">
+          
+          <img src="assets/products/qd-fire-dark-orange.jpg" alt="Wika QD FIRE 匹克球拍 – 深橘色 (16mm)" loading="lazy" style="max-width:100%;max-height:220px;object-fit:contain;">
+          
+          
+          <span style="position:absolute;top:8px;left:8px;background:var(--color-primary-600);color:white;padding:2px 8px;border-radius:var(--radius-full);font-size:11px;font-weight:600;">
+            熱銷
+          </span>
+          
+        </div>
+        <div class="product-card-body">
+          <h3 class="product-card-name">Wika QD FIRE 匹克球拍 – 深橘色 (16mm)</h3>
+          
+          <p style="font-size:12px;color:var(--color-gray-400);margin-bottom:8px;">QD FIRE 系列</p>
+          
+          <div class="product-card-price">
+            <span style="font-size:18px;font-weight:800;color:var(--color-primary-600);">NT$7,750</span>
+            
+            <span style="font-size:13px;color:var(--color-gray-400);text-decoration:line-through;">NT$8,250</span>
+            
+          </div>
+          
+          
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            
+            <span style="background:var(--color-gray-100);padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600;color:var(--color-gray-600);">USAP</span>
+            
+          </div>
+          
+        </div>
+      </div>
+    </a>
+    
+    
+    
+    
+    
+    
+    <a href="/paddles/qd-fire-silver" style="text-decoration:none;color:inherit;">
+      <div class="product-card" style="background:white;border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--color-gray-200);transition:transform 0.2s,box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 8px 24px rgba(0,0,0,0.1)';" onmouseout="this.style.transform='';this.style.boxShadow='';">
+        <div style="aspect-ratio:1;background:var(--color-gray-50);display:flex;align-items:center;justify-content:center;padding:16px;position:relative;">
+          
+          <img src="images/uploads/product-20260728-110712.png" alt="Wika QD FIRE 匹克球拍 – 銀色 (16mm)" loading="lazy" style="max-width:100%;max-height:220px;object-fit:contain;">
+          
+          
+          <span style="position:absolute;top:8px;left:8px;background:var(--color-primary-600);color:white;padding:2px 8px;border-radius:var(--radius-full);font-size:11px;font-weight:600;">
+            新品
+          </span>
+          
+        </div>
+        <div class="product-card-body">
+          <h3 class="product-card-name">Wika QD FIRE 匹克球拍 – 銀色 (16mm)</h3>
+          
+          <p style="font-size:12px;color:var(--color-gray-400);margin-bottom:8px;">QD FIRE 系列</p>
+          
+          <div class="product-card-price">
+            <span style="font-size:18px;font-weight:800;color:var(--color-primary-600);">NT$7,750</span>
+            
+            <span style="font-size:13px;color:var(--color-gray-400);text-decoration:line-through;">NT$8,250</span>
+            
+          </div>
+          
+          
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            
+            <span style="background:var(--color-gray-100);padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600;color:var(--color-gray-600);">USAP</span>
+            
+          </div>
+          
+        </div>
+      </div>
+    </a>
+    
+  </div>
+  
+</div>
+
+  </main>
+
+  <!-- ===== Footer ===== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">Wika Sports 台灣</div>
+          <p class="footer-desc" id="footerBrandDesc">越南第一運動品牌，專業匹克球裝備。從入門到競技，Wika 與你一起突破極限。</p>
+          <div class="footer-social" id="footerSocial"></div>
+        </div>
+        <div>
+          <div class="footer-title">購物資訊</div>
+          <ul class="footer-links" id="footerShoppingLinks">
+            <li><a href="/paddles">匹克球拍</a></li>
+            <li><a href="/balls">專業匹克球</a></li>
+            <li><a href="/accessories">配件</a></li>
+            <li><a href="/shoes">球鞋</a></li>
+            <li><a href="/apparel">服飾</a></li>
+          </ul>
+        </div>
+        <div>
+          <div class="footer-title">客戶服務</div>
+          <ul class="footer-links" id="footerServiceLinks" data-ssr-rendered="1">
+            <li><a href="/member">會員中心</a></li>
+            
+            <li><a href="/info/about">關於我們</a></li>
+            
+            <li><a href="/info/shopping-guide">購物須知</a></li>
+            
+            <li><a href="/info/return-policy">退換貨政策</a></li>
+            
+            <li><a href="/info/privacy-policy">隱私權政策</a></li>
+            
+            <li><a href="/info/warranty-policy">保固政策</a></li>
+            
+          </ul>
+        </div>
+        <div>
+          <div class="footer-title">聯絡我們</div>
+          <ul class="footer-links" id="footerContactInfo">
+            <li id="footerLine">
+              <a href="#" target="_blank" id="footerLineLink" style="display:flex;align-items:center;gap:6px;color:var(--color-gray-400);">
+                <img src="images/line-icon.png" alt="LINE" style="width:20px;height:20px;object-fit:contain;">
+                <span id="footerLineText">LINE 官方帳號</span>
+              </a>
+            </li>
+            <li id="footerEmail">📧 <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="12617760647b717752657b797362703c717d7f3c6665">[email&#160;protected]</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <p>&copy; 2026 Wika Sports Taiwan. All rights reserved. | 麒訊國際有限公司 Wika台灣獨家總代理 | 本網站使用藍新金流安全付款</p>
+        <div id="footerLeftBottomLink"></div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===== 購物車側邊欄 ===== -->
+  <div class="cart-backdrop" id="cartBackdrop" onclick="toggleCart()"></div>
+  <div class="cart-sidebar" id="cartSidebar">
+    <div class="cart-header">
+      <h3>🛒 購物車</h3>
+      <button onclick="toggleCart()" style="background:none;border:none;font-size:24px;cursor:pointer;color:var(--color-gray-500);">×</button>
+    </div>
+    <div class="cart-items" id="cartItems">
+      <p style="text-align:center;color:var(--color-gray-400);padding:40px 0;">購物車是空的</p>
+    </div>
+    <div class="cart-footer" id="cartFooter" style="display:none;">
+      <div class="cart-total">
+        <span>總計</span>
+        <span id="cartTotal">NT$0</span>
+      </div>
+      <button class="btn btn-solid" style="width:100%;" onclick="location.href='/checkout'">前往結帳</button>
+    </div>
+  </div>
+
+  <!-- ===== Toast 通知 ===== -->
+  <div id="toastContainer"></div>
+
+  <!-- ===== Scripts ===== -->
+  <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="js/data.js?v=20261128"></script>
+  <script src="js/api.js?v=20261007"></script>
+  <script src="js/app.js?v=20261028c"></script>
+  <script>
+    // SSR 模式標記 — app.js DOMContentLoaded 會偵測此標記並僅初始化互動功能
+    window.__SSR_MODE__ = true;
+    window.__SSR_PAGE__ = "paddles";
+    // 設定當前導航 active 狀態
+    document.addEventListener('DOMContentLoaded', function() {
+      var navKey = "paddle";
+      if (navKey) {
+        var link = document.querySelector('[data-nav="' + navKey + '"]');
+        if (link) link.classList.add('active');
+      }
+    });
+  </script>
+</body>
+</html>

@@ -7,6 +7,8 @@ import { Pill } from '@/components/admin/page-bits'
 import { useToast } from '@/components/ui/toast'
 import { AUTH_TYPE, IMPORT_STATUS, INTEGRATION_MODE, SETTLEMENT_CYCLE, SUPPLIER_STATUS, bpToPercent } from '@/lib/supplier-labels'
 import { Field, SupplierForm, api, inputCls, type SupplierDTO } from '../supplier-form'
+import { describeRule, suggestSalePrice } from '@/lib/supplier-pricing'
+import { Price } from '@/app/shop/shop-ui'
 
 export interface ApiLogDTO {
   id: string
@@ -40,6 +42,10 @@ interface ImportRow {
   supplierCost: number | null
   supplierStock: number | null
   supplierListed: boolean
+  suggestedPrice: number | null
+  listPrice: number | null
+  sourceUrl: string | null
+  description: string | null
   status: string
   syncError: string | null
   updatedAt: string
@@ -83,7 +89,8 @@ export function SupplierDetail({ supplier: initial, apiLogs, webhookLogs, catego
   const tabs: Array<[Tab, string]> = [
     ['overview', '概況與授權'],
     ['edit', '編輯資料'],
-    ...(isApi ? ([['tests', '測試工具'], ['imports', '商品導入']] as Array<[Tab, string]>) : []),
+    ...(isApi ? ([['tests', '測試工具']] as Array<[Tab, string]>) : []),
+    ['imports', '商品導入'],
     ['apiLogs', `API Log（${apiLogs.length}）`],
     ['webhookLogs', `Webhook Log（${webhookLogs.length}）`],
   ]
@@ -168,7 +175,7 @@ export function SupplierDetail({ supplier: initial, apiLogs, webhookLogs, catego
       )}
 
       {tab === 'tests' && <TestTools supplier={supplier} busy={busy} run={run} toast={toast} />}
-      {tab === 'imports' && <ImportQueue supplierId={supplier.id} categories={categories} toast={toast} />}
+      {tab === 'imports' && <ImportQueue supplier={supplier} categories={categories} toast={toast} />}
 
       {tab === 'apiLogs' && (
         <LogTable
@@ -272,12 +279,41 @@ function TestTools({ supplier, busy, run, toast }: { supplier: SupplierDTO; busy
   )
 }
 
-function ImportQueue({ supplierId, categories, toast }: { supplierId: string; categories: Array<{ id: string; name: string }>; toast: (m: string, t?: 'success' | 'error') => void }) {
+function ImportQueue({ supplier, categories, toast }: { supplier: SupplierDTO; categories: Array<{ id: string; name: string }>; toast: (m: string, t?: 'success' | 'error') => void }) {
+  const supplierId = supplier.id
   const [rows, setRows] = React.useState<ImportRow[] | null>(null)
   const [filter, setFilter] = React.useState('PENDING_REVIEW')
   const [reviewing, setReviewing] = React.useState<string | null>(null)
-  const [form, setForm] = React.useState({ categoryId: categories[0]?.id ?? '', price: '', sku: '' })
+  const [preview, setPreview] = React.useState<string | null>(null)
+  const [form, setForm] = React.useState({ categoryId: categories[0]?.id ?? '', price: '', msrp: '', sku: '' })
   const [busy, setBusy] = React.useState(false)
+  const [urls, setUrls] = React.useState('')
+  const startReview = (r: ImportRow) => {
+    const suggested = suggestSalePrice(supplier, r)
+    setReviewing(r.id)
+    setForm({ categoryId: categories[0]?.id ?? '', price: suggested != null ? String(suggested) : r.supplierCost != null ? String(r.supplierCost) : '', msrp: r.listPrice != null ? String(r.listPrice) : '', sku: '' })
+  }
+  const importUrls = async () => {
+    const list = urls.split(/\s+/).map((u) => u.trim()).filter(Boolean).slice(0, 20)
+    if (!list.length) return
+    setBusy(true)
+    let ok = 0
+    for (const url of list) {
+      try {
+        await api(`/api/admin/suppliers/${supplierId}/import-url`, { method: 'POST', body: JSON.stringify({ url }) })
+        ok++
+      } catch (e) {
+        toast(`${url}：${e instanceof Error ? e.message : '匯入失敗'}`, 'error')
+      }
+    }
+    setBusy(false)
+    if (ok) {
+      toast(`已匯入 ${ok} 個商品，請審核`, 'success')
+      setUrls('')
+      setFilter('PENDING_REVIEW')
+      await load()
+    }
+  }
 
   const load = React.useCallback(async () => {
     const r = await api<{ data: ImportRow[] }>(`/api/admin/supplier-imports?supplierId=${supplierId}${filter ? `&status=${filter}` : ''}`)
@@ -303,6 +339,25 @@ function ImportQueue({ supplierId, categories, toast }: { supplierId: string; ca
 
   return (
     <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 text-sm">
+      <div className="space-y-2 rounded-xl border border-zinc-200 p-3">
+        <p className="font-medium">從供應商官網匯入商品</p>
+        {supplier.website ? (
+          <>
+            <p className="text-xs text-zinc-500">
+              貼上 {new URL(supplier.website).hostname} 的商品頁網址（一行一個，最多 20 個）。系統會讀取名稱、售價、原價、庫存、規格與圖片，建立「待審核」紀錄，不會直接上架。
+            </p>
+            <textarea value={urls} onChange={(e) => setUrls(e.target.value)} rows={3} className="w-full rounded-lg border border-zinc-300 px-3 py-2 font-mono text-xs" placeholder={`${supplier.website.replace(/\/$/, '')}/...`} />
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={busy || !urls.trim()} onClick={() => void importUrls()} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
+                {busy ? '匯入中…' : '匯入'}
+              </button>
+              <span className="text-xs text-zinc-500">售價規則：{describeRule(supplier)}</span>
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-amber-700">請先在「編輯資料」填寫官網網址，才能從官網匯入商品。</p>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <select value={filter} onChange={(e) => setFilter(e.target.value)} className={`${inputCls} max-w-[12rem]`} aria-label="狀態篩選">
           <option value="">全部狀態</option>
@@ -333,8 +388,14 @@ function ImportQueue({ supplierId, categories, toast }: { supplierId: string; ca
                     <p className="text-xs text-zinc-500">
                       外部編號 {r.externalProductId}
                       {r.externalVariantId ? `／規格 ${r.externalVariantId}` : ''}
-                      {r.brand ? `・${r.brand}` : ''}・成本 {r.supplierCost != null ? `NT$${r.supplierCost.toLocaleString()}` : '—'}・供應商庫存 {r.supplierStock ?? '—'}
+                      {r.brand ? `・${r.brand}` : ''}・供應商售價 {r.suggestedPrice != null ? `NT$${r.suggestedPrice.toLocaleString()}` : '—'}
+                      {r.listPrice != null ? `（原價 NT$${r.listPrice.toLocaleString()}）` : ''}・成本 {r.supplierCost != null ? `NT$${r.supplierCost.toLocaleString()}` : '未知'}・供應商庫存 {r.supplierStock ?? '—'}
                     </p>
+                    {r.sourceUrl && (
+                      <a href={r.sourceUrl} target="_blank" rel="noreferrer noopener" className="text-xs text-brand-700 hover:underline">
+                        供應商商品頁
+                      </a>
+                    )}
                     {r.syncError && <p className="text-xs text-red-600">{r.syncError}</p>}
                     {r.product && (
                       <p className="text-xs">
@@ -344,13 +405,17 @@ function ImportQueue({ supplierId, categories, toast }: { supplierId: string; ca
                   </div>
                   {r.status === 'PENDING_REVIEW' && reviewing !== r.id && (
                     <div className="flex shrink-0 items-start gap-2">
-                      <button type="button" onClick={() => { setReviewing(r.id); setForm({ categoryId: categories[0]?.id ?? '', price: r.supplierCost != null ? String(r.supplierCost) : '', sku: '' }) }} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">審核</button>
+                      <button type="button" onClick={() => setPreview(preview === r.id ? null : r.id)} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs hover:bg-zinc-50">{preview === r.id ? '收起預覽' : '前台預覽'}</button>
+                      <button type="button" onClick={() => startReview(r)} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">審核</button>
                       <button type="button" disabled={busy} onClick={() => { if (confirm('不採用這個商品？')) void act(r.id, { action: 'REJECT' }, '已標記不採用') }} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs hover:bg-zinc-50">不採用</button>
                     </div>
                   )}
                 </div>
+                {(preview === r.id || reviewing === r.id) && (
+                  <ProductPreview row={r} price={reviewing === r.id && form.price !== '' ? Number(form.price) : suggestSalePrice(supplier, r)} msrp={reviewing === r.id ? (form.msrp === '' ? null : Number(form.msrp)) : r.listPrice} categoryName={reviewing === r.id ? categories.find((c) => c.id === form.categoryId)?.name ?? null : null} leadDays={supplier.defaultLeadDays} supplierName={supplier.name} />
+                )}
                 {reviewing === r.id && (
-                  <div className="mt-3 grid grid-cols-1 gap-3 rounded-xl bg-zinc-50 p-3 sm:grid-cols-4">
+                  <div className="mt-3 grid grid-cols-1 gap-3 rounded-xl bg-zinc-50 p-3 sm:grid-cols-5">
                     <Field label="商品分類 *">
                       <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className={inputCls}>
                         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -359,15 +424,18 @@ function ImportQueue({ supplierId, categories, toast }: { supplierId: string; ca
                     <Field label="平台售價（元）*">
                       <input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={inputCls} />
                     </Field>
+                    <Field label="原價（劃線價，可空）">
+                      <input type="number" min={0} value={form.msrp} onChange={(e) => setForm({ ...form, msrp: e.target.value })} className={inputCls} />
+                    </Field>
                     <Field label="SKU（留空自動產生）">
                       <input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className={inputCls} maxLength={50} />
                     </Field>
                     <div className="flex items-end gap-2">
-                      <button type="button" disabled={busy || !form.categoryId || form.price === ''} onClick={() => void act(r.id, { action: 'APPROVE', categoryId: form.categoryId, price: Number(form.price), ...(form.sku ? { sku: form.sku } : {}) }, '審核通過，已建立草稿商品')} className="h-10 rounded-lg bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">通過</button>
+                      <button type="button" disabled={busy || !form.categoryId || form.price === ''} onClick={() => void act(r.id, { action: 'APPROVE', categoryId: form.categoryId, price: Number(form.price), msrp: form.msrp === '' ? null : Number(form.msrp), ...(form.sku ? { sku: form.sku } : {}) }, '審核通過，已建立草稿商品（尚未上架）')} className="h-10 rounded-lg bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">通過</button>
                       <button type="button" onClick={() => setReviewing(null)} className="h-10 rounded-lg border border-zinc-300 px-3 text-sm hover:bg-white">取消</button>
                     </div>
                     {form.price !== '' && r.supplierCost != null && (
-                      <p className="text-xs text-zinc-600 sm:col-span-4">售價 − 成本 = NT${(Number(form.price) - r.supplierCost).toLocaleString()}（佣金與結算在第四階段計算）</p>
+                      <p className="text-xs text-zinc-600 sm:col-span-5">售價 − 成本 = NT${(Number(form.price) - r.supplierCost).toLocaleString()}（佣金與結算在第四階段計算）</p>
                     )}
                   </div>
                 )}
@@ -376,6 +444,49 @@ function ImportQueue({ supplierId, categories, toast }: { supplierId: string; ca
           })}
         </ul>
       )}
+    </div>
+  )
+}
+
+/** 依前台商品頁（/shop/products/[id]）的版面呈現；前台目前只顯示主圖 */
+function ProductPreview({ row, price, msrp, categoryName, leadDays, supplierName }: { row: ImportRow; price: number | null; msrp: number | null; categoryName: string | null; leadDays: number; supplierName: string }) {
+  const [img, setImg] = React.useState(0)
+  const images = row.images ?? []
+  const stock = row.supplierStock ?? 0
+  return (
+    <div className="mt-3 rounded-xl border border-dashed border-zinc-300 bg-white p-4">
+      <p className="mb-3 text-xs font-semibold text-zinc-500">前台預覽（尚未上架，客人看不到）</p>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="space-y-2">
+          <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-zinc-100">
+            {images[img] ? <img src={images[img]} alt={row.name} className="h-full w-full object-cover" /> : <div className="text-4xl text-zinc-400">📦</div>}
+          </div>
+          {images.length > 1 && (
+            <div className="flex flex-wrap gap-1">
+              {images.map((u, i) => (
+                <button key={u} type="button" onClick={() => setImg(i)} className={`h-12 w-12 overflow-hidden rounded border ${i === img ? 'border-brand-600' : 'border-zinc-200'}`}>
+                  <img src={u} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+              <p className="w-full text-[11px] text-zinc-400">共 {images.length} 張；前台商品頁目前只顯示第 1 張（主圖）。</p>
+            </div>
+          )}
+        </div>
+        <div className="space-y-4">
+          <div>
+            <h3 className="mb-1 text-2xl font-bold">{row.name}</h3>
+            <p className="text-zinc-600">{categoryName ?? '（審核時選擇分類）'}</p>
+          </div>
+          <div>
+            <div className="mb-1">{price != null ? <Price price={price} msrp={msrp} size="lg" /> : <span className="text-sm text-amber-700">尚無售價（缺供應商售價或成本）</span>}</div>
+            <div className={`text-sm font-semibold ${stock > 0 ? 'text-green-600' : 'text-red-600'}`}>{stock > 0 ? `有貨（${stock} 件）` : '缺貨'}</div>
+            <p className="mt-1 text-[11px] text-zinc-400">
+              （僅後台可見）出貨方：{supplierName}・預計 {leadDays} 天內出貨。前台目前不顯示出貨方，第二階段才會加上。
+            </p>
+          </div>
+          <p className="whitespace-pre-line leading-relaxed text-zinc-700">{row.description ?? ''}</p>
+        </div>
+      </div>
     </div>
   )
 }
