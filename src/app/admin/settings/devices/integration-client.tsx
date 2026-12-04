@@ -55,11 +55,11 @@ async function api<T = any>(path: string, init?: RequestInit): Promise<T> {
 
 function Card({ title, desc, right, children }: { title: string; desc?: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+    <section className="rounded-xl border border-slate-700 bg-gradient-to-br from-slate-900 to-slate-950 p-4 text-slate-100">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">{title}</h2>
-          {desc && <p className="mt-0.5 text-xs text-muted">{desc}</p>}
+          <h2 className="text-base font-semibold text-slate-100">{title}</h2>
+          {desc && <p className="mt-0.5 text-xs text-slate-400">{desc}</p>}
         </div>
         {right}
       </div>
@@ -70,9 +70,9 @@ function Card({ title, desc, right, children }: { title: string; desc?: string; 
 
 function Field({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <div className="flex justify-between gap-3 border-b border-zinc-100 py-1 text-sm last:border-0">
-      <span className="shrink-0 text-muted">{k}</span>
-      <span className="text-right">{children}</span>
+    <div className="flex justify-between gap-3 border-b border-slate-700 py-2 text-sm last:border-0">
+      <span className="shrink-0 text-slate-400">{k}</span>
+      <span className="text-right text-slate-200">{children}</span>
     </div>
   )
 }
@@ -159,10 +159,10 @@ export function IntegrationClient({ venues, configured, gatewayUrl }: { venues: 
   return (
     <div className="space-y-4">
       {/* 一、頂部狀態 */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <div className="flex flex-wrap items-center gap-2">
+      <section className="rounded-xl border border-slate-700 bg-gradient-to-br from-slate-900 to-slate-950 p-4 text-slate-100">
+        <div className="flex flex-wrap items-center gap-3 mb-4">
           {venues.length > 1 ? (
-            <select className="rounded-lg border border-zinc-200 px-2 py-1.5 text-sm" value={venueId} onChange={(e) => (setVenueId(e.target.value), setOv(null), setConn(null))}>
+            <select className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-sm text-slate-100" value={venueId} onChange={(e) => (setVenueId(e.target.value), setOv(null), setConn(null))}>
               {venues.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
@@ -170,14 +170,14 @@ export function IntegrationClient({ venues, configured, gatewayUrl }: { venues: 
               ))}
             </select>
           ) : (
-            <span className="font-semibold">{venues[0]?.name}</span>
+            <span className="font-semibold text-lg">{venues[0]?.name}</span>
           )}
           <Pill tone={conState[1]}>{conState[0]}</Pill>
           <Pill tone={isSim ? 'violet' : 'blue'}>{isSim ? 'Simulator 模式' : 'Real Hub 模式'}</Pill>
-          <span className="ml-auto font-mono text-xs text-muted">{new Date(now).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false })}</span>
+          <span className="ml-auto font-mono text-xs text-slate-500">{new Date(now).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false })}</span>
         </div>
-        {err && <p className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">讀取失敗：{err}</p>}
-        <div className="mt-3 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+        {err && <p className="rounded-lg bg-red-900/20 border border-red-700/50 px-3 py-2 text-sm text-red-300">⚠️ 讀取失敗：{err}</p>}
+        <div className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
           <Field k="CourtName（場館）">{ov?.venue.name ?? '—'}</Field>
           <Field k="場館代碼">
             <span className="font-mono">{ov?.venue.siteCode ?? '—'}</span>
@@ -200,7 +200,7 @@ export function IntegrationClient({ venues, configured, gatewayUrl }: { venues: 
       {/* 四、五個 API */}
       <Card
         title="五個 API 測試"
-        desc="規格書的五支 API（/heartbeat、/bookinfo、/doask、/dostatus、/lockcode）是場館 Linux PC 本機 127.0.0.1:2000 的介面，由場館電腦上的程式呼叫。雲端這裡測的是同一件事在 Gateway 上的對應：每個按鈕都真的經 Gateway 跟目前連線對象往返。"
+        desc="規格書的五支 API（/heartbeat、/bookinfo、/doask、/dostatus、/lockcode）是場館 Linux PC 本機 127.0.0.1:2000 的介面，由場館電腦上的程式呼叫；雲端與瀏覽器都不直接連它。這裡每個按鈕都經雲端後端 → Gateway 跟目前連線對象往返。"
       >
         {!ov ? (
           <p className="text-sm text-muted">讀取中…</p>
@@ -210,11 +210,12 @@ export function IntegrationClient({ venues, configured, gatewayUrl }: { venues: 
             <BookinfoTest ov={ov} active={active} post={post} reload={load} />
             <DoaskTest ov={ov} target={target} sendAndWait={sendAndWait} />
             <DostatusTest ov={ov} sendAndWait={sendAndWait} reload={load} />
-            <LockcodeTest ov={ov} active={active} post={post} reload={load} />
+            <LockcodeTest ov={ov} conn={conn} post={post} reload={load} />
           </div>
         )}
       </Card>
 
+      {ov && <ApiStatusCard q={q} />}
       {ov && <DeviceStatusCard ov={ov} active={active} stale={stale} isSim={isSim} now={now} />}
       {ov && <DiagnosticsCard ov={ov} conn={conn} active={active} target={target} q={q} sendAndWait={sendAndWait} />}
       {ov && <ApiLogCard q={q} />}
@@ -243,10 +244,10 @@ function GatewayCard({ gatewayUrl, conn }: { gatewayUrl: string | null; conn: Si
           <Field k="Heartbeat 離線門檻">{conn ? `${conn.offlineAfterSec} 秒` : '—'}</Field>
           <Field k="指令逾時">預設 120 秒內場館沒取走即過期</Field>
         </div>
-        <div className="rounded-xl bg-zinc-50 p-3 text-xs leading-6">
-          <p className="font-semibold">資料流</p>
-          <p className="font-mono">瀏覽器 → 雲端後台 API → IoT Gateway ← 場館電腦（主動連出）→ 127.0.0.1:2000 → 實際設備</p>
-          <ul className="mt-2 list-disc pl-4 text-muted">
+        <div className="rounded-lg bg-slate-800/50 border border-slate-700 p-3 text-xs leading-6 text-slate-300">
+          <p className="font-semibold text-slate-200">資料流</p>
+          <p className="font-mono text-slate-400 mt-1">瀏覽器 → 雲端後台 API → IoT Gateway ← 場館電腦（主動連出）→ 127.0.0.1:2000 → 實際設備</p>
+          <ul className="mt-2 list-disc pl-4 text-slate-400">
             <li>127.0.0.1:2000 是場館 Linux PC 本機 API，只有場館電腦上的程式能呼叫。</li>
             <li>瀏覽器與雲端後端都不直接連 127.0.0.1:2000 或場館 IP；浮動 IP 只顯示、不寫死。</li>
             <li>網頁模擬器與實體場館電腦走同一個 Gateway、同一份協定，只是場館 ID 不同（xxx-sim）。</li>
@@ -295,16 +296,22 @@ function ModeCard({ target, q, post, reload, sites, siteCode }: { target: Target
         type="button"
         disabled={!supported || busy}
         onClick={() => supported && void switchTo(t as Target)}
-        className={`rounded-xl border p-3 text-left text-sm ${on ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600' : 'border-zinc-200 hover:bg-zinc-50'} disabled:cursor-not-allowed disabled:opacity-60`}
+        className={`rounded-lg border p-4 text-left text-sm transition-all ${
+          on
+            ? 'border-emerald-600/50 bg-emerald-900/30 ring-1 ring-emerald-600/50'
+            : 'border-slate-700 hover:border-slate-600 hover:bg-slate-800/50'
+        } disabled:cursor-not-allowed disabled:opacity-50`}
       >
-        <div className="flex items-center justify-between font-semibold">
+        <div className="flex items-center justify-between font-semibold text-slate-100">
           {label} {on && <Pill tone="green">使用中</Pill>}
         </div>
-        <div className="mt-1 text-xs text-muted">{sub}</div>
+        <div className="mt-2 text-xs text-slate-400">{sub}</div>
         {supported && (
-          <div className="mt-1 text-xs">
-            {site ? (site.online ? '● 在線' : '○ 離線') : '尚未在 Gateway 開通'}
-            <span className="ml-1 font-mono text-muted">{t === 'SIMULATOR' ? `${siteCode ?? ''}-sim` : siteCode}</span>
+          <div className="mt-2 text-xs">
+            <span className={site?.online ? 'text-emerald-400' : 'text-slate-500'}>
+              {site ? (site.online ? '🟢 在線' : '⚪ 離線') : '⊘ 尚未開通'}
+            </span>
+            <span className="ml-2 font-mono text-slate-500">{t === 'SIMULATOR' ? `${siteCode ?? ''}-sim` : siteCode}</span>
           </div>
         )}
       </button>
@@ -325,14 +332,14 @@ function ModeCard({ target, q, post, reload, sites, siteCode }: { target: Target
         {hist.length === 0 ? (
           <p className="text-muted">沒有紀錄</p>
         ) : (
-          <table className="w-full">
+          <table className="w-full text-xs">
             <tbody>
               {hist.map((h, i) => (
-                <tr key={i} className="border-t border-zinc-100">
-                  <td className="py-1 pr-2">{tpe(h.at)}</td>
-                  <td className="pr-2">{h.actor.replace(/^admin:/, '')}</td>
-                  <td>
-                    {h.from ?? '—'} → <b>{h.to ?? '—'}</b>
+                <tr key={i} className="border-t border-slate-700">
+                  <td className="py-2 pr-3 whitespace-nowrap text-slate-400">{tpe(h.at)}</td>
+                  <td className="pr-3 text-slate-300">{h.actor.replace(/^admin:/, '')}</td>
+                  <td className="text-slate-300">
+                    <span className="text-slate-500">{h.from ?? '—'}</span> → <b className="text-slate-100">{h.to ?? '—'}</b>
                   </td>
                 </tr>
               ))}
@@ -348,25 +355,25 @@ function ModeCard({ target, q, post, reload, sites, siteCode }: { target: Target
 
 function ApiBox({ name, spec, maps, children, result }: { name: string; spec: string; maps: string; children: React.ReactNode; result: unknown }) {
   return (
-    <div className="rounded-xl border border-zinc-200 p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-semibold">{name}</h3>
-        <span className="font-mono text-[11px] text-muted">{spec}</span>
+    <div className="rounded-lg border border-slate-700 bg-slate-800/40 p-4">
+      <div className="flex items-baseline justify-between gap-2 mb-2">
+        <h3 className="font-semibold text-slate-100">{name}</h3>
+        <span className="font-mono text-[11px] text-slate-500">{spec}</span>
       </div>
-      <p className="mt-1 text-xs text-muted">{maps}</p>
-      <div className="mt-2 space-y-2 text-sm">{children}</div>
+      <p className="text-xs text-slate-400 mb-3">{maps}</p>
+      <div className="space-y-2 text-sm text-slate-200">{children}</div>
       {result !== null && result !== undefined && (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-muted">Response JSON</summary>
-          <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-zinc-50 p-2 text-[11px]">{json(result)}</pre>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs text-slate-400 hover:text-slate-300">Response JSON</summary>
+          <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-slate-900 border border-slate-700 p-3 text-[11px] text-slate-300">{json(result)}</pre>
         </details>
       )}
     </div>
   )
 }
 
-const btn = 'rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50'
-const btn2 = 'rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 disabled:opacity-50'
+const btn = 'rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+const btn2 = 'rounded-lg border border-slate-600 hover:border-slate-500 hover:bg-slate-800 px-3 py-1.5 text-sm text-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 const verdict = (ok: boolean | null, text: string) => <Pill tone={ok === null ? 'gray' : ok ? 'green' : 'red'}>{text}</Pill>
 
 function HeartbeatTest({ q, sendAndWait }: { q: (v: string, e?: string) => Promise<any>; sendAndWait: (c: EdgeCommand, live: boolean) => Promise<CommandRecord> }) {
@@ -586,18 +593,19 @@ function DostatusTest({ ov, sendAndWait, reload }: { ov: Overview; sendAndWait: 
   )
 }
 
-function LockcodeTest({ ov, active, post, reload }: { ov: Overview; active: Active | null; post: (b: Record<string, unknown>) => Promise<any>; reload: () => Promise<void> }) {
+function LockcodeTest({ ov, conn, post, reload }: { ov: Overview; conn: SiteConnection | null; post: (b: Record<string, unknown>) => Promise<any>; reload: () => Promise<void> }) {
   const [res, setRes] = useState<any>(null)
   const [busy, setBusy] = useState(false)
-  const codes = (ov.plan?.doorCodes ?? []) as { id: string; code: string; validFrom: string; validTo: string; slotType: string }[]
-  const byType = codes.reduce<Record<string, number>>((m, c) => ((m[c.slotType] = (m[c.slotType] ?? 0) + 1), m), {})
-  const applied = active?.status && active.status.planRev === active.planRev
+  const lock = ov.lock && !('error' in ov.lock) ? ov.lock : null
+  const lockErr = ov.lock && 'error' in ov.lock ? ov.lock.error : null
+  const hubSeq = conn?.heartbeats?.[0]?.lockSeq ?? null
+  const synced = !!lock && hubSeq === lock.seq
   async function run() {
     setBusy(true)
     try {
       const r = await post({ action: 'push' })
       await reload()
-      setRes({ ...r, doorCodes: codes.length })
+      setRes({ lock: r.lock ?? null, planRev: r.rev ?? null })
     } catch (e) {
       setRes({ error: (e as Error).message })
     } finally {
@@ -607,33 +615,43 @@ function LockcodeTest({ ov, active, post, reload }: { ov: Overview; active: Acti
   return (
     <ApiBox
       name="Lockcode"
-      spec="POST /lockcode"
-      maps="對應：場館計畫內的門禁密碼。雲端保存 30 天滾動密碼；目前協定每次整份下發計畫視窗內（今天起 48 小時）會用到的密碼（等同 FULL），場館電腦本機保存，斷網仍可驗證。規格書的 INCREMENTAL ADD/DELETE 目前協定沒有。"
+      spec="GET /edge/v1/lockcodes?since="
+      maps="平台每次推送今天起 30 天的完整密碼，Gateway 比對上一版產生 DELETE／ADD 批次並遞增 SequenceNumber（內容相同不遞增）。場館以本機 seq 取增量，首次或落後太多取 FULL_SYNC；本機保存，斷網仍可驗證。這裡只顯示筆數，不顯示密碼。"
       result={res}
     >
-      <div className="grid grid-cols-2 gap-x-4 text-xs">
-        <Field k="同步模式">FULL（整份計畫）</Field>
-        <Field k="密碼筆數">{codes.length}</Field>
-        <Field k="Window Start">{tpe(ov.plan?.window.from)}</Field>
-        <Field k="Window End">{tpe(ov.plan?.window.to)}</Field>
-        <Field k="場館本機套用">{active ? (applied ? `已套用 rev ${active.planRev}` : '尚未套用最新版') : '尚未連線'}</Field>
-        <Field k="時段類型">{Object.entries(byType).map(([k, n]) => `${k}×${n}`).join('、') || '—'}</Field>
+      {lockErr ? (
+        <p className="text-xs text-red-400">讀取同步狀態失敗：{lockErr}</p>
+      ) : !lock ? (
+        <p className="text-xs text-slate-400">尚未同步：平台還沒推送過 30 天門鎖密碼，或 Gateway 尚未升級支援 Lock Code API。</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-x-4 text-xs">
+          <Field k="雲端 SequenceNumber">{lock.seq}</Field>
+          <Field k="場館已套用 seq">{hubSeq === null ? '尚未回報' : hubSeq}</Field>
+          <Field k="密碼筆數">{lock.count}</Field>
+          <Field k="最後更新">{tpe(lock.updatedAt)}</Field>
+          <Field k="Window Start">{tpe(lock.window.from)}</Field>
+          <Field k="Window End">{tpe(lock.window.to)}</Field>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={btn} disabled={busy} onClick={() => void run()}>
+          推送並測試 Lockcode
+        </button>
+        {lock && verdict(synced, synced ? `場館已同步 seq ${lock.seq}` : `場館尚未同步（雲端 ${lock.seq}／場館 ${hubSeq ?? '—'}）`)}
       </div>
-      <button type="button" className={btn} disabled={busy} onClick={() => void run()}>
-        推送並測試 Lockcode
-      </button>
-      {codes.length > 0 && (
+      {lock && lock.batches.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-xs text-muted">密碼明細（已遮罩）</summary>
+          <summary className="cursor-pointer text-xs text-slate-400">最近增量批次（{lock.batches.length}）</summary>
           <table className="mt-1 w-full text-xs">
             <tbody>
-              {codes.slice(0, 60).map((c) => (
-                <tr key={c.id} className="border-t border-zinc-100">
-                  <td className="py-0.5 pr-2 font-mono">{c.code}</td>
-                  <td className="pr-2">{c.slotType}</td>
-                  <td>
-                    {tpe(c.validFrom)} – {tpe(c.validTo)}
+              {lock.batches.map((b) => (
+                <tr key={b.seq} className="border-t border-slate-700">
+                  <td className="py-0.5 pr-2 font-mono">seq {b.seq}</td>
+                  <td className="pr-2">
+                    <Pill tone={b.op === 'ADD' ? 'green' : 'amber'}>{b.op}</Pill>
                   </td>
+                  <td className="pr-2">{b.count} 組</td>
+                  <td className="text-slate-500">{tpe(b.at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -641,6 +659,97 @@ function LockcodeTest({ ov, active, post, reload }: { ov: Overview; active: Acti
         </details>
       )}
     </ApiBox>
+  )
+}
+
+// ─────────────────────────── API 狀態總覽 ───────────────────────────
+
+const API_DEFS: { name: string; spec: string; match: (t: TrafficEntry) => boolean }[] = [
+  { name: 'Heartbeat', spec: 'POST /heartbeat', match: (t) => t.method === 'POST' && t.path === '/heartbeat' },
+  { name: 'Booking Info', spec: 'GET /plan', match: (t) => t.method === 'GET' && t.path.startsWith('/plan') },
+  {
+    name: 'Do Ask',
+    spec: 'GET /commands・POST /commands/:id/ack',
+    match: (t) => (t.method === 'GET' && t.path.startsWith('/commands') && t.note !== '無指令') || (t.method === 'POST' && /^\/commands\/[^/]+\/ack$/.test(t.path)),
+  },
+  { name: 'Do Status', spec: 'PUT /status', match: (t) => t.method === 'PUT' && t.path === '/status' },
+  { name: 'Lock Code', spec: 'GET /lockcodes', match: (t) => t.method === 'GET' && t.path.startsWith('/lockcodes') },
+]
+
+/** 依 Gateway 流量紀錄（場館實際發出的請求）統計五支 API；沒有紀錄就顯示未呼叫，不推測 */
+function ApiStatusCard({ q }: { q: (v: string, e?: string) => Promise<any> }) {
+  const [traffic, setTraffic] = useState<TrafficEntry[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const qRef = useRef(q)
+  qRef.current = q
+  useEffect(() => {
+    let alive = true
+    const f = () =>
+      qRef
+        .current('traffic', '&limit=500')
+        .then((r) => alive && (setTraffic(r.traffic), setErr(null)))
+        .catch((e) => alive && setErr((e as Error).message))
+    void f()
+    const i = setInterval(f, 10_000)
+    return () => {
+      alive = false
+      clearInterval(i)
+    }
+  }, [])
+  return (
+    <Card title="API 狀態總覽" desc="來源：Gateway 記錄的場館請求（最近 500 筆，含 HTTP 狀態與耗時）。摘要由 Gateway 產生，不含密碼、CardCode 與金鑰。">
+      {err && <p className="mb-2 text-xs text-red-400">讀取失敗：{err}</p>}
+      {!traffic ? (
+        <p className="text-sm text-slate-400">讀取中…</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-xs">
+            <thead>
+              <tr className="border-b border-slate-700 text-left text-slate-400">
+                <th className="py-2">API</th>
+                <th>最近呼叫</th>
+                <th>HTTP</th>
+                <th>耗時</th>
+                <th>結果</th>
+                <th>近 500 筆內</th>
+                <th>最近摘要</th>
+              </tr>
+            </thead>
+            <tbody>
+              {API_DEFS.map((d) => {
+                const rows = traffic.filter(d.match)
+                const last = rows[0]
+                const fails = rows.filter((r) => r.status >= 400 && r.status !== 404)
+                const lastFail = fails[0]
+                return (
+                  <tr key={d.name} className="border-t border-slate-700 align-top text-slate-300">
+                    <td className="py-2 pr-2">
+                      <div className="font-semibold text-slate-100">{d.name}</div>
+                      <div className="font-mono text-[10px] text-slate-500">{d.spec}</div>
+                    </td>
+                    <td className="pr-2">{last ? `${tpe(last.at)}（${ago(last.at)}）` : '尚無紀錄'}</td>
+                    <td className="pr-2 font-mono">{last?.status ?? '—'}</td>
+                    <td className="pr-2">{last ? `${last.ms} ms` : '—'}</td>
+                    <td className="pr-2">
+                      {!last ? <Pill tone="gray">未呼叫</Pill> : last.status < 400 ? <Pill tone="green">成功</Pill> : last.status === 404 ? <Pill tone="amber">尚無資料</Pill> : <Pill tone="red">失敗</Pill>}
+                    </td>
+                    <td className="pr-2">
+                      {rows.length} 次{fails.length ? <span className="text-red-400">・失敗 {fails.length}</span> : ''}
+                      {lastFail && (
+                        <div className="text-[10px] text-red-400">
+                          最近失敗 {tpe(lastFail.at)}：{lastFail.note ?? `HTTP ${lastFail.status}`}
+                        </div>
+                      )}
+                    </td>
+                    <td className="max-w-[280px] break-words text-slate-500">{last?.note ?? '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   )
 }
 
@@ -658,18 +767,18 @@ function DeviceStatusCard({ ov, active, stale, isSim, now }: { ov: Overview; act
     group('公共區域設備', circuits.filter((c) => c.kind !== 'COURT' && c.kind !== 'RESERVED')),
   ]
   const row = (name: string, id: string, chan: string, s: [string, Tone], latest: string, at?: string | null) => (
-    <tr key={id + name} className="border-t border-zinc-100">
-      <td className="py-1 pr-2">{name}</td>
-      <td className="pr-2 font-mono text-xs">{id}</td>
-      <td className="pr-2 font-mono text-xs">{chan}</td>
+    <tr key={id + name} className="border-t border-slate-700 text-slate-300">
+      <td className="py-2 pr-2 text-slate-100">{name}</td>
+      <td className="pr-2 font-mono text-xs text-slate-400">{id}</td>
+      <td className="pr-2 font-mono text-xs text-slate-400">{chan}</td>
       <td className="pr-2">
         <span className="flex gap-1">
           <Pill tone={s[1]}>{s[0]}</Pill>
           {isSim && <Pill tone="violet">SIMULATOR</Pill>}
         </span>
       </td>
-      <td className="pr-2">{latest}</td>
-      <td className="text-xs text-muted">{at ? tpe(at) : '—'}</td>
+      <td className="pr-2 text-slate-200">{latest}</td>
+      <td className="text-xs text-slate-500">{at ? tpe(at) : '—'}</td>
     </tr>
   )
   return (
@@ -677,18 +786,18 @@ function DeviceStatusCard({ ov, active, stale, isSim, now }: { ov: Overview; act
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
-            <tr className="text-left text-xs text-muted">
-              <th className="py-1">設備</th>
-              <th>ID</th>
-              <th>Channel</th>
-              <th>連線</th>
-              <th>最新狀態</th>
-              <th>最後回報</th>
+            <tr className="text-left text-xs text-slate-400 border-b border-slate-700">
+              <th className="py-2 font-semibold">設備</th>
+              <th className="font-semibold">ID</th>
+              <th className="font-semibold">Channel</th>
+              <th className="font-semibold">連線</th>
+              <th className="font-semibold">最新狀態</th>
+              <th className="font-semibold">最後回報</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td colSpan={6} className="pt-2 text-xs font-semibold text-muted">
+              <td colSpan={6} className="pt-3 pb-1 text-xs font-semibold text-slate-400">
                 Edge 與硬體
               </td>
             </tr>
@@ -699,7 +808,7 @@ function DeviceStatusCard({ ov, active, stale, isSim, now }: { ov: Overview; act
             {row('安防攝影機', 'nvr', `${ov.plan?.cameras?.length ?? 0} 支`, ['UNKNOWN', 'gray'], '狀態不在心跳回報內，請看攝影機分頁', null)}
             {groups.map((g) => [
               <tr key={g.title}>
-                <td colSpan={6} className="pt-3 text-xs font-semibold text-muted">
+                <td colSpan={6} className="pt-3 pb-1 text-xs font-semibold text-slate-400">
                   {g.title}（{g.list.length}）
                 </td>
               </tr>,
@@ -792,12 +901,12 @@ function DiagnosticsCard({ ov, conn, active, target, q, sendAndWait }: { ov: Ove
         <table className="w-full text-sm">
           <tbody>
             {rows.map((r) => (
-              <tr key={r.name} className="border-t border-zinc-100">
-                <td className="py-1.5 pr-2 font-medium">{r.name}</td>
+              <tr key={r.name} className="border-t border-slate-700 text-slate-300">
+                <td className="py-2 pr-2 font-medium text-slate-100">{r.name}</td>
                 <td className="pr-2">
                   <Pill tone={DIAG_TONE[r.r]}>{r.r}</Pill>
                 </td>
-                <td className="text-xs text-muted">{r.note}</td>
+                <td className="text-xs text-slate-400">{r.note}</td>
               </tr>
             ))}
           </tbody>
@@ -855,28 +964,28 @@ function ApiLogCard({ q }: { q: (v: string, e?: string) => Promise<any> }) {
         {tab === 'traffic' ? (
           <table className="w-full text-xs">
             <thead>
-              <tr className="text-left text-muted">
-                <th className="py-1">時間</th>
-                <th />
-                <th>API</th>
-                <th>HTTP</th>
-                <th>Duration</th>
-                <th>結果</th>
-                <th>摘要</th>
+              <tr className="text-left text-slate-400 border-b border-slate-700">
+                <th className="py-2 font-semibold">時間</th>
+                <th className="font-semibold" />
+                <th className="font-semibold">API</th>
+                <th className="font-semibold">HTTP</th>
+                <th className="font-semibold">Duration</th>
+                <th className="font-semibold">結果</th>
+                <th className="font-semibold">摘要</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r, i) => (
-                <tr key={i} className="border-t border-zinc-100">
-                  <td className="whitespace-nowrap py-1 pr-2">{tpe(r.at)}</td>
-                  <td className="pr-1 font-bold">{r.dir === 'up' ? '↑' : '↓'}</td>
-                  <td className="pr-2 font-mono">
+                <tr key={i} className="border-t border-slate-700 text-slate-300">
+                  <td className="whitespace-nowrap py-2 pr-2 text-slate-500">{tpe(r.at)}</td>
+                  <td className="pr-1 font-bold text-slate-400">{r.dir === 'up' ? '↑' : '↓'}</td>
+                  <td className="pr-2 font-mono text-slate-400">
                     {r.method} {r.path}
                   </td>
-                  <td className="pr-2">{r.status}</td>
-                  <td className="pr-2">{r.ms} ms</td>
+                  <td className="pr-2 text-slate-400">{r.status}</td>
+                  <td className="pr-2 text-slate-500">{r.ms} ms</td>
                   <td className="pr-2">{r.status < 400 ? <Pill tone="green">成功</Pill> : <Pill tone="red">失敗</Pill>}</td>
-                  <td className="text-muted">{r.note}</td>
+                  <td className="text-slate-500">{r.note}</td>
                 </tr>
               ))}
             </tbody>
@@ -884,31 +993,31 @@ function ApiLogCard({ q }: { q: (v: string, e?: string) => Promise<any> }) {
         ) : (
           <table className="w-full text-xs">
             <thead>
-              <tr className="text-left text-muted">
-                <th className="py-1">時間</th>
-                <th>指令</th>
-                <th>Request ID</th>
-                <th>狀態</th>
-                <th>耗時</th>
-                <th>錯誤</th>
+              <tr className="text-left text-slate-400 border-b border-slate-700">
+                <th className="py-2 font-semibold">時間</th>
+                <th className="font-semibold">指令</th>
+                <th className="font-semibold">Request ID</th>
+                <th className="font-semibold">狀態</th>
+                <th className="font-semibold">耗時</th>
+                <th className="font-semibold">錯誤</th>
               </tr>
             </thead>
             <tbody>
               {cmds.map((c) => (
-                <tr key={c.id} className="border-t border-zinc-100 align-top">
-                  <td className="whitespace-nowrap py-1 pr-2">{tpe(c.createdAt)}</td>
+                <tr key={c.id} className="border-t border-slate-700 align-top text-slate-300">
+                  <td className="whitespace-nowrap py-2 pr-2 text-slate-500">{tpe(c.createdAt)}</td>
                   <td className="pr-2">
                     <details>
-                      <summary className="cursor-pointer font-mono">{c.command.type}</summary>
-                      <pre className="mt-1 max-w-md overflow-auto rounded bg-zinc-50 p-1 text-[10px]">{json({ command: c.command, ack: c.ack, requestedBy: c.requestedBy })}</pre>
+                      <summary className="cursor-pointer font-mono text-slate-400">{c.command.type}</summary>
+                      <pre className="mt-1 max-w-md overflow-auto rounded bg-slate-800 border border-slate-700 p-2 text-[10px] text-slate-300">{json({ command: c.command, ack: c.ack, requestedBy: c.requestedBy })}</pre>
                     </details>
                   </td>
-                  <td className="pr-2 font-mono">{c.id.slice(0, 18)}</td>
+                  <td className="pr-2 font-mono text-slate-500">{c.id.slice(0, 18)}</td>
                   <td className="pr-2">
                     <Pill tone={c.status === 'ACKED' ? 'green' : c.status === 'EXPIRED' ? 'amber' : ['QUEUED', 'DELIVERED'].includes(c.status) ? 'blue' : 'red'}>{c.status}</Pill>
                   </td>
-                  <td className="pr-2">{c.ackedAt ? `${((Date.parse(c.ackedAt) - Date.parse(c.createdAt)) / 1000).toFixed(1)} 秒` : '—'}</td>
-                  <td className="text-red-700">{c.ack?.error ?? (c.status === 'EXPIRED' ? '場館在期限內沒有取走' : '')}</td>
+                  <td className="pr-2 text-slate-500">{c.ackedAt ? `${((Date.parse(c.ackedAt) - Date.parse(c.createdAt)) / 1000).toFixed(1)} 秒` : '—'}</td>
+                  <td className="text-red-400">{c.ack?.error ?? (c.status === 'EXPIRED' ? '場館在期限內沒有取走' : '')}</td>
                 </tr>
               ))}
             </tbody>

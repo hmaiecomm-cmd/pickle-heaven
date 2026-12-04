@@ -3,6 +3,9 @@ import {
   LOG_FILES,
   LOG_LEVELS,
   LOG_UPLOAD_MAX_BYTES,
+  EMPTY_LOCAL_LOCK_CODES,
+  LockCodeGapError,
+  applyLockCodeSync,
   bookedCourts,
   checkDoorCode,
   desiredState,
@@ -15,6 +18,8 @@ import {
   type EdgeEvent,
   type EdgeEventType,
   type HeartbeatResponse,
+  type LocalLockCodes,
+  type LockCodeSyncResponse,
   type LogFile,
   type LogLevel,
   type LogUploadFile,
@@ -141,6 +146,8 @@ type LocalOverride = CircuitOverride & { createdAt: number }
 /** 本機 log（JSON Lines，對應規格 11.1 的 edge.log／audit.log／modbus.log）；模擬器放記憶體 */
 const LOG_KEEP_LINES = 20_000
 
+type LockSyncResult = 'UP_TO_DATE' | 'FULL_SYNC' | 'INCREMENTAL' | 'NONE'
+
 export class EdgeAgent {
   readonly opts: Required<Omit<AgentOptions, 'log' | 'floatingIpEveryMin'>> & { log: (m: string) => void; floatingIpEveryMin?: number }
   readonly traffic: TrafficRecord[] = []
@@ -151,6 +158,9 @@ export class EdgeAgent {
   readonly hw: FakeHardware
   plan: SitePlan | null = null
   planRev: number | null = null
+  /** 本機門鎖密碼庫（Lock Code API 同步，30 天）；斷網時照常用來驗證 */
+  lockCodes: LocalLockCodes = EMPTY_LOCAL_LOCK_CODES
+  serverLockSeq = 0
   readonly overrides = new Map<string, LocalOverride>()
   readonly outbox: EdgeEvent[] = []
   readonly logs: Record<LogFile, string[]> = { edge: [], audit: [], modbus: [] }
@@ -319,6 +329,7 @@ export class EdgeAgent {
         uptimeSec: Math.round((Date.now() - this.started) / 1000),
         planRev: this.planRev,
         pendingEvents: this.outbox.length,
+        lockSeq: this.lockCodes.seq,
       })
     } catch (e) {
       this.noteHeartbeat({ at: new Date(t0).toISOString(), ok: false, ms: Date.now() - t0, ip, error: (e as Error).message })
@@ -330,7 +341,38 @@ export class EdgeAgent {
     this.online = true
     this.serverPlanRev = res.planRev
     if (res.planRev !== this.planRev) await this.fetchPlan()
+    this.serverLockSeq = res.lockSeq ?? 0
+    if (this.serverLockSeq !== this.lockCodes.seq) await this.syncLockCodes()
     return res
+  }
+
+  private lockSyncing: Promise<LockSyncResult> | null = null
+
+  /** GET /edge/v1/lockcodes?since=本機 seq；同時只跑一次，批次不連續時改要完整清單 */
+  syncLockCodes(): Promise<LockSyncResult> {
+    this.lockSyncing ??= this.doSyncLockCodes(this.lockCodes.seq).finally(() => (this.lockSyncing = null))
+    return this.lockSyncing
+  }
+
+  private async doSyncLockCodes(since: number): Promise<LockSyncResult> {
+    const r = await this.call('GET', `/edge/v1/lockcodes?since=${since}`).catch((e) => {
+      if (e instanceof HttpStatusError && e.code === 'NO_LOCKCODES') return null
+      throw e
+    })
+    if (!r) return 'NONE'
+    if (r.status === 304) return 'UP_TO_DATE'
+    const res = r.json as LockCodeSyncResponse
+    const base = since === this.lockCodes.seq ? this.lockCodes : EMPTY_LOCAL_LOCK_CODES
+    try {
+      this.lockCodes = applyLockCodeSync(base, res)
+    } catch (e) {
+      if (e instanceof LockCodeGapError && since !== 0) return this.doSyncLockCodes(0)
+      throw e
+    }
+    const detail = res.mode === 'FULL_SYNC' ? { codes: res.codes.length } : { batches: res.batches.map((b) => `${b.op}:${b.codes?.length ?? b.deleteIds?.length ?? 0}`) }
+    this.opts.log(`lock codes ${res.mode} → seq ${this.lockCodes.seq}（${this.lockCodes.codes.length} 組）`)
+    this.writeLog('audit', 'INFO', 'lockcode', 'lock codes synced', { mode: res.mode, seq: this.lockCodes.seq, total: this.lockCodes.codes.length, ...detail })
+    return res.mode
   }
 
   async fetchPlan(): Promise<boolean> {
@@ -659,10 +701,11 @@ export class EdgeAgent {
       this.emit('door.code_denied', { door, reason: 'LOCKOUT', attempts: this.codeFailures.length })
       return false
     }
-    const hit = this.plan ? checkDoorCode(this.plan, input, at, door) : null
+    const known = new Map([...(this.plan?.doorCodes ?? []), ...this.lockCodes.codes].map((c) => [c.id, c]))
+    const hit = known.size ? checkDoorCode({ doorCodes: [...known.values()] }, input, at, door) : null
     if (!hit) {
       this.codeFailures.push(at)
-      this.emit('door.code_denied', { door, reason: this.plan ? 'INVALID_OR_OUT_OF_WINDOW' : 'NO_PLAN', masked: `****${input.slice(-2)}` })
+      this.emit('door.code_denied', { door, reason: known.size ? 'INVALID_OR_OUT_OF_WINDOW' : 'NO_PLAN', masked: `****${input.slice(-2)}` })
       return false
     }
     if (!this.hw.unlock(door, 5, at)) {

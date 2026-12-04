@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import type { MediaSessionInfo, NvrIndex, CommandAck, CommandRecord, EdgeEvent, StatusReport, WebhookPayload } from '@gh/iot-contract'
-import { TERMINAL, type LogUploadMeta, type OutboxRow, type SiteRow, type Store } from './types'
+import { TERMINAL, type LockBatchRow, type LockCodeSetRow, type LogUploadMeta, type OutboxRow, type PutLockCodes, type SiteRow, type Store } from './types'
 
 /** 單機記憶體版：開發、測試與模擬器使用。重啟即清空。 */
 export class MemoryStore implements Store {
   private sites = new Map<string, SiteRow>()
   private plans = new Map<string, { rev: number; hash: string; ciphertext: string }>()
+  private lockSets = new Map<string, LockCodeSetRow>()
+  private lockBatches = new Map<string, LockBatchRow[]>()
   private commands = new Map<string, CommandRecord>()
   private events = new Map<string, Set<string>>()
   private logs = new Map<string, { meta: LogUploadMeta; gz: Buffer }>()
@@ -71,6 +73,24 @@ export class MemoryStore implements Store {
   async getPlan(siteId: string) {
     const p = this.plans.get(siteId)
     return p ? { rev: p.rev, ciphertext: p.ciphertext } : null
+  }
+
+  async getLockCodes(siteId: string) {
+    return this.lockSets.get(siteId) ?? null
+  }
+  async putLockCodes(siteId: string, p: PutLockCodes, at: Date, keepBatches: number) {
+    this.must(siteId)
+    const cur = this.lockSets.get(siteId)
+    if ((cur?.seq ?? 0) !== p.expectSeq) return null
+    let seq = p.expectSeq
+    const list = this.lockBatches.get(siteId) ?? []
+    for (const b of p.batches) list.push({ seq: ++seq, op: b.op, count: b.count, ciphertext: b.ciphertext, createdAt: at })
+    this.lockBatches.set(siteId, list.filter((b) => b.seq > seq - keepBatches))
+    this.lockSets.set(siteId, { seq, hash: p.hash, ciphertext: p.ciphertext, count: p.count, windowFrom: p.windowFrom, windowTo: p.windowTo, updatedAt: at })
+    return { seq }
+  }
+  async listLockBatches(siteId: string, afterSeq: number) {
+    return (this.lockBatches.get(siteId) ?? []).filter((b) => b.seq > afterSeq)
   }
 
   async enqueueCommand(c: Parameters<Store['enqueueCommand']>[0]) {

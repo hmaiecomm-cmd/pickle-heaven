@@ -2,7 +2,7 @@ import 'server-only'
 import { isDemoTenant, prisma } from '@/lib/db'
 import { now } from '@/lib/time'
 import { gateway, GatewayError, iotGatewayConfig } from './gateway-client'
-import { buildSitePlan } from './site-plan'
+import { buildLockCodes, buildSitePlan } from './site-plan'
 
 /**
  * 把場館計畫推到 IoT Gateway。內容沒變 Gateway 不會遞增版本，所以可以放心多推。
@@ -17,23 +17,34 @@ export function iotEnabled() {
   return iotGatewayConfig() !== null
 }
 
-export async function pushSitePlan(venueId: string): Promise<{ siteId: string; rev: number; changed: boolean } | null> {
+export type LockPushResult = { seq: number; changed: boolean; added: number; deleted: number; count: number } | { error: string } | null
+
+export async function pushSitePlan(venueId: string): Promise<{ siteId: string; rev: number; changed: boolean; lock: LockPushResult } | null> {
   if (!iotEnabled() || (await isDemoTenant())) return null
-  const plan = await buildSitePlan(venueId, now())
+  const at = now()
+  const plan = await buildSitePlan(venueId, at)
   if (!plan) return null
+  let r
   try {
-    const r = await gateway.putPlan(plan)
-    return { siteId: plan.siteId, ...r }
+    r = await gateway.putPlan(plan)
   } catch (err) {
     // 第一次推送時 Gateway 尚未建立場館 → 建立後重試
-    if (err instanceof GatewayError && err.status === 404) {
-      const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { name: true } })
-      const name = venue?.name ?? plan.siteId
-      await gateway.upsertSite(plan.siteId, plan.siteId.endsWith('-sim') ? `${name}（模擬器）` : name, venueId)
-      const r = await gateway.putPlan(plan)
-      return { siteId: plan.siteId, ...r }
-    }
-    throw err
+    if (!(err instanceof GatewayError && err.status === 404)) throw err
+    const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { name: true } })
+    const name = venue?.name ?? plan.siteId
+    await gateway.upsertSite(plan.siteId, plan.siteId.endsWith('-sim') ? `${name}（模擬器）` : name, venueId)
+    r = await gateway.putPlan(plan)
+  }
+  return { siteId: plan.siteId, ...r, lock: await pushLockCodes(venueId, at) }
+}
+
+/** 30 天門鎖密碼；失敗（例如 Gateway 尚未升級）不影響計畫推送，48 小時內的密碼仍在計畫裡 */
+async function pushLockCodes(venueId: string, at: Date): Promise<LockPushResult> {
+  try {
+    const body = await buildLockCodes(venueId, at)
+    return body ? await gateway.putLockCodes(body) : null
+  } catch (err) {
+    return { error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300) }
   }
 }
 
@@ -42,6 +53,11 @@ export async function pushSitePlanSafe(venueId: string) {
   try {
     const r = await pushSitePlan(venueId)
     if (r?.changed) await recordSync(venueId, 'IOT_PLAN_PUSHED', { siteId: r.siteId, rev: r.rev })
+    const lock = r?.lock
+    if (r && lock) {
+      if ('error' in lock) await recordSync(venueId, 'IOT_LOCKCODES_PUSH_FAILED', { siteId: r.siteId, error: lock.error })
+      else if (lock.changed) await recordSync(venueId, 'IOT_LOCKCODES_PUSHED', { siteId: r.siteId, seq: lock.seq, added: lock.added, deleted: lock.deleted, count: lock.count })
+    }
     return r
   } catch (err) {
     console.error('[iot] 推送場館計畫失敗', venueId, err)
@@ -50,7 +66,7 @@ export async function pushSitePlanSafe(venueId: string) {
   }
 }
 
-async function recordSync(venueId: string, action: 'IOT_PLAN_PUSHED' | 'IOT_PLAN_PUSH_FAILED', detail: Record<string, unknown>) {
+async function recordSync(venueId: string, action: 'IOT_PLAN_PUSHED' | 'IOT_PLAN_PUSH_FAILED' | 'IOT_LOCKCODES_PUSHED' | 'IOT_LOCKCODES_PUSH_FAILED', detail: Record<string, unknown>) {
   try {
     await prisma.auditLog.create({ data: { actor: 'system:iot-sync', action, target: `venue:${venueId}`, detail: { venueId, ...detail } } })
   } catch (err) {

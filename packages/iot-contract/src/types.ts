@@ -280,6 +280,8 @@ export interface HeartbeatRequest {
   planRev: number | null
   /** 地端排隊中、尚未送出的事件數（斷網後恢復時會 > 0） */
   pendingEvents?: number
+  /** 地端已套用的門鎖密碼版本（Lock Code seq）；尚未同步過為 0 */
+  lockSeq?: number
 }
 
 export interface HeartbeatResponse {
@@ -287,6 +289,8 @@ export interface HeartbeatResponse {
   planRev: number
   /** 地端時鐘與伺服器差距（毫秒，正值表示地端較快） */
   clockSkewMs: number
+  /** 雲端最新的門鎖密碼版本；與地端 lockSeq 不同時，地端應呼叫 GET /lockcodes?since= 補同步 */
+  lockSeq?: number
 }
 
 export interface StatusReport {
@@ -436,6 +440,8 @@ export interface HeartbeatLog {
   planRev: number | null
   pendingEvents: number
   agentVersion: string
+  /** 地端回報的門鎖密碼版本 */
+  lockSeq?: number | null
 }
 
 /** 場館連線狀態：目前 IP、IP 變更歷史、最近心跳 */

@@ -1,5 +1,5 @@
 import 'server-only'
-import { CONTRACT_VERSION, type CameraDef, type CircuitDef, type CircuitInterval, type CircuitKind, type CircuitOverride, type DoorCode, type IntervalReason, type SitePlan } from '@gh/iot-contract'
+import { CONTRACT_VERSION, LOCK_CODE_WINDOW_DAYS, type PutLockCodesRequest, type CameraDef, type CircuitDef, type CircuitInterval, type CircuitKind, type CircuitOverride, type DoorCode, type IntervalReason, type SitePlan } from '@gh/iot-contract'
 import { prisma } from '@/lib/db'
 import { circuitCommandBlocker } from '@/lib/circuit-guard'
 import { CIRCUIT_DEFINITIONS, DEFAULT_CIRCUIT_CONFIG, type CircuitNumber } from '@/lib/control-types'
@@ -193,6 +193,32 @@ export async function buildSitePlan(venueId: string, at: Date = now()): Promise<
     audio: { welcome: 'welcome.mp3', opening: 'opening.mp3', ending: 'ending.mp3', goodnight: 'goodnight.mp3', doNotUseCourt: 'do_not_use_court.mp3' },
     cameras: await planCameras(),
   }
+}
+
+/**
+ * Lock Code API：今天（台北時間 00:00）起 30 天的完整門禁密碼，交給 Gateway 比對產生增量。
+ * 每次推送視窗都往前滾到今天，自然產生「刪除過期、新增第 30 天」的 sliding window。
+ */
+export async function buildLockCodes(venueId: string, at: Date = now()): Promise<PutLockCodesRequest | null> {
+  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { siteCode: true, iotTarget: true } })
+  const siteId = venue ? activeSiteId(venue) : null
+  if (!siteId) return null
+  const from = taipeiToUtc(taipeiDateString(at), 0)
+  const to = new Date(from.getTime() + LOCK_CODE_WINDOW_DAYS * 86_400_000)
+  const slots = await prisma.slotPassword.findMany({
+    where: { venueId, status: { in: ['SCHEDULED', 'ACTIVE'] }, expireAt: { gt: at }, openAt: { lt: to } },
+    orderBy: { openAt: 'asc' },
+    select: { id: true, codeCiphertext: true, openAt: true, expireAt: true, slotType: true },
+  })
+  const codes: DoorCode[] = []
+  for (const s of slots) {
+    try {
+      codes.push({ id: s.id, code: decryptCode(s.codeCiphertext), validFrom: s.openAt.toISOString(), validTo: s.expireAt.toISOString(), slotType: s.slotType.split(':')[0], doors: ['main'] })
+    } catch (err) {
+      console.error('[iot] 無法解密時段密碼，略過', s.id, err)
+    }
+  }
+  return { siteId, window: { from: from.toISOString(), to: to.toISOString() }, codes }
 }
 
 /** 6 支攝影機（NVR 通道）；球場攝影機標上球場，讓地端位移偵測對照預約 */

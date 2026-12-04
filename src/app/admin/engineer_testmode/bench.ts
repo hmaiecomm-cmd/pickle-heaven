@@ -6,7 +6,7 @@
  * touchesLive：會動到現場設備（開關燈、開門、廣播），連實體場館時要再確認
  */
 
-import type { CircuitDef, CommandRecord, EdgeCommand, MediaSessionInfo, TrafficEntry } from '@gh/iot-contract'
+import type { CircuitDef, CommandRecord, EdgeCommand, LockCodeState, MediaSessionInfo, TrafficEntry } from '@gh/iot-contract'
 
 export interface Overview {
   venue: { id: string; name: string; siteCode: string; target: 'LIVE' | 'SIMULATOR' }
@@ -14,6 +14,7 @@ export interface Overview {
   activeSiteId?: string
   sites?: Record<'LIVE' | 'SIMULATOR', any>
   active?: any
+  lock?: LockCodeState | { error: string } | null
   plan?: { siteId: string; generatedAt: string; window: { from: string; to: string }; circuits: CircuitDef[]; timeline: any[]; overrides: any[]; doorCodes: any[]; business: any; cameras: any[] } | null
 }
 

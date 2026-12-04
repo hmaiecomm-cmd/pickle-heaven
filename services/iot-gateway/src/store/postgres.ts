@@ -1,6 +1,6 @@
 import postgres from 'postgres'
 import type { MediaSessionInfo, NvrIndex, CommandAck, CommandRecord, EdgeCommand, EdgeEvent, StatusReport, WebhookPayload } from '@gh/iot-contract'
-import type { LogUploadMeta, OutboxRow, SiteRow, Store } from './types'
+import type { LogUploadMeta, OutboxRow, PutLockCodes, SiteRow, Store } from './types'
 
 type Sql = postgres.Sql
 
@@ -136,6 +136,37 @@ export class PostgresStore implements Store {
       SELECT p.rev, p.ciphertext FROM site_plans p JOIN sites s ON s.site_id = p.site_id AND s.plan_rev = p.rev
       WHERE p.site_id = ${siteId}`
     return r ? { rev: r.rev as number, ciphertext: r.ciphertext as string } : null
+  }
+
+  async getLockCodes(siteId: string) {
+    const [r] = await this.sql`SELECT * FROM lock_code_sets WHERE site_id = ${siteId}`
+    return r
+      ? { seq: r.seq as number, hash: r.hash as string, ciphertext: r.ciphertext as string, count: r.code_count as number, windowFrom: new Date(r.window_from), windowTo: new Date(r.window_to), updatedAt: new Date(r.updated_at) }
+      : null
+  }
+  async putLockCodes(siteId: string, p: PutLockCodes, at: Date, keepBatches: number) {
+    return this.sql.begin(async (tx) => {
+      const [site] = await tx`SELECT site_id FROM sites WHERE site_id = ${siteId} FOR UPDATE`
+      if (!site) throw new Error(`site ${siteId} not found`)
+      const [cur] = await tx`SELECT seq FROM lock_code_sets WHERE site_id = ${siteId}`
+      if (((cur?.seq as number | undefined) ?? 0) !== p.expectSeq) return null
+      let seq = p.expectSeq
+      for (const b of p.batches) {
+        seq += 1
+        await tx`INSERT INTO lock_code_batches (site_id, seq, op, code_count, ciphertext, created_at) VALUES (${siteId}, ${seq}, ${b.op}, ${b.count}, ${b.ciphertext}, ${at})`
+      }
+      await tx`
+        INSERT INTO lock_code_sets (site_id, seq, hash, ciphertext, code_count, window_from, window_to, updated_at)
+        VALUES (${siteId}, ${seq}, ${p.hash}, ${p.ciphertext}, ${p.count}, ${p.windowFrom}, ${p.windowTo}, ${at})
+        ON CONFLICT (site_id) DO UPDATE SET seq = EXCLUDED.seq, hash = EXCLUDED.hash, ciphertext = EXCLUDED.ciphertext,
+          code_count = EXCLUDED.code_count, window_from = EXCLUDED.window_from, window_to = EXCLUDED.window_to, updated_at = EXCLUDED.updated_at`
+      await tx`DELETE FROM lock_code_batches WHERE site_id = ${siteId} AND seq <= ${seq - keepBatches}`
+      return { seq }
+    })
+  }
+  async listLockBatches(siteId: string, afterSeq: number) {
+    const rows = await this.sql`SELECT * FROM lock_code_batches WHERE site_id = ${siteId} AND seq > ${afterSeq} ORDER BY seq`
+    return rows.map((r) => ({ seq: r.seq as number, op: r.op as 'ADD' | 'DELETE', count: r.code_count as number, ciphertext: r.ciphertext as string, createdAt: new Date(r.created_at) }))
   }
 
   async enqueueCommand(c: Parameters<Store['enqueueCommand']>[0]) {

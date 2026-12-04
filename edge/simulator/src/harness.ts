@@ -7,7 +7,10 @@ import {
   verifySignature,
   type CommandRecord,
   type EdgeCommand,
+  type LockCodeState,
   type LogUploadSummary,
+  type PutLockCodesRequest,
+  type PutLockCodesResponse,
   type ProvisionResponse,
   type PutPlanResponse,
   type SitePlan,
@@ -53,6 +56,12 @@ export class PlatformClient {
   }
   putPlan(plan: SitePlan) {
     return this.req<PutPlanResponse>('PUT', `/internal/v1/sites/${plan.siteId}/plan`, plan)
+  }
+  putLockCodes(body: PutLockCodesRequest) {
+    return this.req<PutLockCodesResponse>('PUT', `/internal/v1/sites/${body.siteId}/lockcodes`, body)
+  }
+  lockState(siteId: string) {
+    return this.req<LockCodeState>('GET', `/internal/v1/sites/${siteId}/lockcodes`)
   }
   enqueue(siteId: string, id: string, command: EdgeCommand, ttlSec?: number) {
     return this.req<CommandRecord>('POST', `/internal/v1/sites/${siteId}/commands`, { id, command, ttlSec, requestedBy: 'simulator' })

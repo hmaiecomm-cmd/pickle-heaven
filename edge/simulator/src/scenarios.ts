@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { buildDemoPlan, hm, taipei } from './demo-plan'
 import { HttpStatusError, signedFetch } from './http'
 import { waitUntil, type Ctx } from './harness'
-import type { SiteConnection } from '../../../packages/iot-contract/src/index'
+import type { DoorCode, SiteConnection, TrafficEntry } from '../../../packages/iot-contract/src/index'
 
 /**
  * 情境劇本。每個情境都同時扮演「平台」（推計畫、下指令、收 webhook）與「場館」（模擬電腦＋硬體），
@@ -31,6 +31,20 @@ async function siteWithPlan(ctx: Ctx, siteId: string, planOpts: Partial<Paramete
 }
 
 const relay = (a: { hw: { relays: string[] } }, ch: number) => a.hw.relays[ch]
+
+const taipeiDay = (t: number) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' })
+const nextDay = (day: string, n = 1) => taipeiDay(Date.parse(`${day}T12:00:00+08:00`) + n * 86_400_000)
+
+/** 30 天門鎖密碼：每天一組（day-YYYY-MM-DD），當天 00:00–24:00 有效 */
+function lockWindow(siteId: string, fromDay: string, days = 30, prefix = '7') {
+  const codes: DoorCode[] = []
+  for (let i = 0; i < days; i++) {
+    const day = nextDay(fromDay, i)
+    codes.push({ id: `day-${day}`, code: `${prefix}${day.slice(2).replace(/-/g, '')}`, validFrom: iso(taipei(day, 0)), validTo: iso(taipei(day, 1440)), slotType: 'DAY', doors: ['main'] })
+  }
+  const from = taipei(fromDay, 0)
+  return { siteId, window: { from: iso(from), to: iso(from + days * 86_400_000) }, codes }
+}
 
 export const SCENARIOS: Scenario[] = [
   {
@@ -554,6 +568,124 @@ export const SCENARIOS: Scenario[] = [
       await waitUntil(() => fresh.planRev !== null, 5_000, '重開機後下載計畫')
       assert.equal(relay(fresh, 3), 'ON', '重開機後 B 燈立即恢復')
       assert.equal(relay(fresh, 1), 'OFF')
+    },
+  },
+  {
+    id: 'lockcode-full-sync',
+    title: 'Lock Code：首次 FULL_SYNC 30 天密碼、心跳帶 lockSeq、相同內容重送不遞增（冪等）',
+    tags: ['lockcode'],
+    async run(ctx) {
+      ctx.clock.set(T(9))
+      const { agent } = await siteWithPlan(ctx, 'sim-lock-full')
+      const body = lockWindow('sim-lock-full', DAY)
+      const r1 = await ctx.platform.putLockCodes(body)
+      assert.deepEqual([r1.seq, r1.changed, r1.added, r1.count], [1, true, 30, 30], '首次寫入 seq 1、30 組')
+      await waitUntil(() => agent.lockCodes.seq === 1, 5_000, '場館同步到 seq 1')
+      assert.equal(agent.lockCodes.codes.length, 30, '本機 30 組密碼')
+      const r2 = await ctx.platform.putLockCodes(body)
+      assert.deepEqual([r2.seq, r2.changed], [1, false], '相同內容重送 seq 不變')
+      const shuffled = await ctx.platform.putLockCodes({ ...body, codes: [...body.codes].reverse() })
+      assert.equal(shuffled.changed, false, '順序不同視為相同內容')
+      await waitUntil(
+        async () => ((await ctx.platform.get<SiteConnection>('/internal/v1/sites/sim-lock-full/connection')).heartbeats[0]?.lockSeq ?? 0) === 1,
+        5_000,
+        '心跳紀錄回報場館 lockSeq 1',
+      )
+      assert.equal(await agent.syncLockCodes(), 'UP_TO_DATE', '已是最新回 304')
+      const last = body.codes[29]
+      ctx.clock.set(Date.parse(last.validFrom) + 3600_000)
+      assert.ok(agent.enterCode(last.code), '第 30 天的密碼在當天可開門（不在 48 小時計畫內）')
+    },
+  },
+  {
+    id: 'lockcode-sliding-window',
+    title: 'Lock Code：每日 sliding window → INCREMENTAL（DELETE 昨天、ADD 第 31 天），單筆變更先刪後加',
+    tags: ['lockcode'],
+    async run(ctx) {
+      ctx.clock.set(T(9))
+      const { agent } = await siteWithPlan(ctx, 'sim-lock-slide')
+      await ctx.platform.putLockCodes(lockWindow('sim-lock-slide', DAY))
+      await waitUntil(() => agent.lockCodes.seq === 1, 5_000, '首次同步')
+      const tomorrow = lockWindow('sim-lock-slide', nextDay(DAY))
+      const r = await ctx.platform.putLockCodes(tomorrow)
+      assert.deepEqual([r.seq, r.added, r.deleted, r.count], [3, 1, 1, 30], '滾動一天：DELETE 1 → seq 2、ADD 1 → seq 3')
+      await waitUntil(() => agent.lockCodes.seq === 3, 5_000, '場館增量同步到 seq 3')
+      const ids = new Set(agent.lockCodes.codes.map((c) => c.id))
+      assert.ok(!ids.has(`day-${DAY}`), '昨天（第 1 天）已刪除')
+      assert.ok(ids.has(`day-${nextDay(DAY, 30)}`), '新增第 31 天')
+      assert.equal(agent.lockCodes.codes.length, 30, '仍維持 30 組')
+      const traffic = (await ctx.platform.get<{ traffic: TrafficEntry[] }>('/internal/v1/sites/sim-lock-slide/traffic?limit=100')).traffic
+      assert.ok(traffic.some((t) => t.path.startsWith('/lockcodes') && /INCREMENTAL 1→3/.test(t.note ?? '')), 'Gateway 給的是增量，不是整份')
+      const changed = { ...tomorrow, codes: tomorrow.codes.map((c, i) => (i === 5 ? { ...c, code: '999999' } : c)) }
+      const r2 = await ctx.platform.putLockCodes(changed)
+      assert.deepEqual([r2.seq, r2.added, r2.deleted], [5, 1, 1], '改一組密碼：先刪舊後加新')
+      await waitUntil(() => agent.lockCodes.seq === 5, 5_000, '同步到 seq 5')
+      assert.equal(agent.lockCodes.codes.find((c) => c.id === changed.codes[5].id)?.code, '999999', '本機已是新密碼')
+    },
+  },
+  {
+    id: 'lockcode-offline-resync',
+    title: 'Lock Code：斷網時用本機已同步密碼開門；斷網期間雲端更新，恢復連線後自動補同步',
+    tags: ['lockcode', 'offline'],
+    async run(ctx) {
+      ctx.clock.set(T(9))
+      const { agent } = await siteWithPlan(ctx, 'sim-lock-off')
+      const body = lockWindow('sim-lock-off', DAY)
+      await ctx.platform.putLockCodes(body)
+      await waitUntil(() => agent.lockCodes.seq === 1, 5_000, '首次同步')
+      agent.setOffline(true)
+      await waitUntil(async () => !(await ctx.platform.site('sim-lock-off')).online, 10_000, 'Gateway 判定離線')
+      ctx.clock.set(Date.parse(body.codes[2].validFrom) + 600_000)
+      assert.ok(agent.enterCode(body.codes[2].code), '離線時第 3 天密碼仍可開門（本機快取）')
+      assert.ok(!agent.enterCode(body.codes[3].code), '不在時段的密碼不可開門')
+      const grant: DoorCode = { id: 'grant-1', code: '246810', validFrom: body.codes[2].validFrom, validTo: body.codes[2].validTo, slotType: 'MANUAL_GRANT', doors: ['main'] }
+      const r = await ctx.platform.putLockCodes({ ...body, codes: [...body.codes, grant] })
+      assert.equal(r.seq, 2, '離線期間雲端新增一組 → seq 2')
+      assert.equal(agent.lockCodes.seq, 1, '離線時場館仍在 seq 1')
+      assert.ok(!agent.enterCode('246810'), '尚未同步的新密碼不可用')
+      agent.setOffline(false)
+      await waitUntil(() => agent.lockCodes.seq === 2, 8_000, '恢復連線後補同步到 seq 2')
+      assert.ok(agent.enterCode('246810'), '補同步後新密碼可用')
+    },
+  },
+  {
+    id: 'lockcode-full-fallback',
+    title: 'Lock Code：場館 seq 比雲端新（例如 Gateway 重建）時改給 FULL_SYNC',
+    tags: ['lockcode'],
+    async run(ctx) {
+      ctx.clock.set(T(9))
+      const { agent } = await siteWithPlan(ctx, 'sim-lock-gap')
+      await ctx.platform.putLockCodes(lockWindow('sim-lock-gap', DAY))
+      await waitUntil(() => agent.lockCodes.seq === 1, 5_000, '首次同步')
+      agent.lockCodes = { ...agent.lockCodes, seq: 99, codes: [] }
+      assert.equal(await agent.syncLockCodes(), 'FULL_SYNC', '本機 seq 99 > 雲端 1 → FULL_SYNC')
+      assert.deepEqual([agent.lockCodes.seq, agent.lockCodes.codes.length], [1, 30], '回到雲端版本與完整清單')
+    },
+  },
+  {
+    id: 'lockcode-isolation-masking',
+    title: 'Lock Code：多場館不互通；Gateway 摘要、流量紀錄、本機 log 都不出現密碼明碼',
+    tags: ['lockcode', 'security'],
+    async run(ctx) {
+      ctx.clock.set(T(9))
+      const a = (await siteWithPlan(ctx, 'sim-lock-a')).agent
+      const b = (await siteWithPlan(ctx, 'sim-lock-b')).agent
+      const ca = lockWindow('sim-lock-a', DAY, 30, '3')
+      const cb = lockWindow('sim-lock-b', DAY, 30, '8')
+      await ctx.platform.putLockCodes(ca)
+      await ctx.platform.putLockCodes(cb)
+      await waitUntil(() => a.lockCodes.seq === 1 && b.lockCodes.seq === 1, 5_000, '兩館都同步')
+      ctx.clock.set(Date.parse(ca.codes[0].validFrom) + 3600_000)
+      assert.ok(a.enterCode(ca.codes[0].code), 'A 館密碼在 A 館可用')
+      assert.ok(!b.enterCode(ca.codes[0].code), 'A 館密碼在 B 館不可用')
+      const state = JSON.stringify(await ctx.platform.lockState('sim-lock-a'))
+      const traffic = JSON.stringify(await ctx.platform.get('/internal/v1/sites/sim-lock-a/traffic?limit=200'))
+      const logs = [...a.logs.audit, ...a.logs.edge].join('\n')
+      for (const c of ca.codes) {
+        assert.ok(!state.includes(c.code), 'Gateway 摘要不含明碼')
+        assert.ok(!traffic.includes(c.code), '流量紀錄不含明碼')
+        assert.ok(!logs.includes(c.code), '本機 log 不含明碼')
+      }
     },
   },
 ]

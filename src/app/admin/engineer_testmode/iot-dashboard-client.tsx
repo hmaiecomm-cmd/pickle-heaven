@@ -146,38 +146,36 @@ export function IotDashboardClient({ ov, target, q, post }: { ov: Overview | nul
   }
 
   const stat = (title: string, value: string, sub: string | undefined, tone: string) => (
-    <div className="rounded-lg bg-slate-800 p-3">
-      <div className="text-xs text-slate-400">{title}</div>
-      <div className={`mt-1 text-2xl font-bold ${tone}`}>{value}</div>
-      {sub && <div className="mt-0.5 truncate text-xs text-slate-400">{sub}</div>}
+    <div className="rounded-lg border border-slate-700 bg-gradient-to-br from-slate-800 to-slate-900 p-4">
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{title}</div>
+      <div className={`mt-2 text-3xl font-bold ${tone}`}>{value}</div>
+      {sub && <div className="mt-1 truncate text-xs text-slate-400">{sub}</div>}
     </div>
   )
 
   const deviceCard = (d: (typeof devices)[number]) => {
     const { c, exp, actual, mismatch } = d
     const on = actual === 'ON'
-    const border = mismatch ? 'border-amber-400' : actual === null ? 'border-slate-600' : on ? 'border-emerald-500' : 'border-slate-500'
+    const border = mismatch ? 'border-amber-400 bg-amber-950/20' : actual === null ? 'border-slate-600' : on ? 'border-emerald-500/50' : 'border-slate-600'
     const canCtl = c.remote
     return (
-      <div key={c.no} className={`rounded-lg border-l-4 bg-slate-800 p-3 ${border}`}>
+      <div key={c.no} className={`rounded-lg border-l-4 border-slate-600 bg-slate-800/60 p-3 ${border}`}>
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="truncate font-semibold text-slate-100" title={c.name}>
               {c.name}
             </div>
-            <div className="text-xs text-slate-400">
-              迴路 {c.no}・CH_{c.channel - 1}
+            <div className="text-xs text-slate-500">
+              迴路 {c.no}・<span className="font-mono">CH_{c.channel - 1}</span>
             </div>
           </div>
           <div className="text-right">
-            <div className={`text-lg font-bold ${actual === null ? 'text-slate-500' : on ? 'text-emerald-400' : 'text-slate-300'}`}>{actual ?? '未知'}</div>
-            <div className="text-xs text-blue-300">{exp.source === 'MANUAL' ? '手動' : '自動'}</div>
+            <div className={`text-lg font-bold ${actual === null ? 'text-slate-500' : on ? 'text-emerald-400' : 'text-slate-400'}`}>{actual ?? '—'}</div>
+            <div className={`text-xs font-medium ${exp.source === 'MANUAL' ? 'text-amber-400' : 'text-blue-400'}`}>{exp.source === 'MANUAL' ? '手動' : '自動'}</div>
           </div>
         </div>
-        <div className="mt-1 text-xs text-slate-400">
-          {SOURCE[exp.source] ?? exp.source}・排程應為 {exp.state}
-        </div>
-        {mismatch && <div className="mt-1 text-xs font-semibold text-amber-300">狀態不一致：現場 {actual}，應為 {exp.state}</div>}
+        {mismatch && <div className="mt-2 text-xs font-semibold text-amber-300 bg-amber-950/40 px-2 py-1 rounded">⚠️ 狀態不一致：現場 {actual}，應為 {exp.state}</div>}
+        {!mismatch && <div className="mt-1 text-xs text-slate-400">排程應為 {exp.state}</div>}
         {c.kind !== 'ALWAYS_ON' && (
           <div className="mt-2 grid grid-cols-4 gap-1 text-xs">
             {(['AUTO', 'ON', 'OFF', 'READ'] as const).map((m) => (
@@ -185,16 +183,26 @@ export function IotDashboardClient({ ov, target, q, post }: { ov: Overview | nul
                 key={m}
                 type="button"
                 disabled={m !== 'READ' && !canCtl}
-                title={m !== 'READ' && !canCtl ? '此迴路未開放遠端控制（迴路設定）' : undefined}
+                title={m !== 'READ' && !canCtl ? '此迴路未開放遠端控制' : undefined}
                 onClick={() => void act(c, m)}
-                className={`rounded py-1.5 ${m === 'AUTO' && exp.source !== 'MANUAL' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'} disabled:cursor-not-allowed disabled:opacity-40`}
+                className={`rounded py-1.5 font-medium transition-colors ${
+                  m === 'READ'
+                    ? 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                    : m === 'ON'
+                      ? 'bg-emerald-700/40 text-emerald-300 hover:bg-emerald-700/60'
+                      : m === 'OFF'
+                        ? 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                        : m === 'AUTO' && exp.source !== 'MANUAL'
+                          ? 'bg-blue-700 text-white'
+                          : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                } disabled:cursor-not-allowed disabled:opacity-40`}
               >
-                {m === 'AUTO' ? '自動' : m === 'ON' ? '開啟' : m === 'OFF' ? '關閉' : '讀取'}
+                {m === 'AUTO' ? '自動' : m === 'ON' ? '開' : m === 'OFF' ? '關' : '讀'}
               </button>
             ))}
           </div>
         )}
-        {notes[c.no] && <div className="mt-1 text-xs text-slate-300">{notes[c.no]}</div>}
+        {notes[c.no] && <div className="mt-2 text-xs text-blue-300 bg-blue-950/30 px-2 py-1 rounded">{notes[c.no]}</div>}
       </div>
     )
   }
@@ -221,21 +229,21 @@ export function IotDashboardClient({ ov, target, q, post }: { ov: Overview | nul
       {todayErr && <div className="rounded-lg bg-red-950 px-4 py-2 text-sm text-red-200">今日預約讀取失敗：{todayErr}</div>}
 
       {/* 統計 */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-        {stat('今日訂單', today ? String(bookings.length) : '—', today ? `已結束 ${ended}・進行中 ${running}` : undefined, 'text-slate-100')}
-        {stat('預約占用率', occ === null ? '—' : `${occ}%`, bizMin ? `已用 ${dur(usedMin * 60_000)}／營業 ${dur(bizMin * 60_000)}` : '尚無營業時間', 'text-emerald-400')}
-        {stat('今日待開始', today ? String(upcoming.length) : '—', upcoming[0] ? `下一場 ${tpeTime(upcoming[0].start)}` : '今天沒有待開始的預約', 'text-blue-400')}
-        {stat('公共設備', stale ? `— / ${publicDevs.length}` : `${pubOn} / ${publicDevs.length}`, stale ? '沒有最新回報' : '現場回報為 ON', 'text-emerald-400')}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {stat('今日訂單', today ? String(bookings.length) : '—', today ? `已結束 ${ended} / 進行中 ${running}` : '讀取中…', 'text-cyan-400')}
+        {stat('預約占用率', occ === null ? '—' : `${occ}%`, bizMin ? `用時 ${dur(usedMin * 60_000)} / 營業 ${dur(bizMin * 60_000)}` : '尚無營業時間', 'text-emerald-400')}
+        {stat('今日待開始', today ? String(upcoming.length) : '—', upcoming[0] ? tpeTime(upcoming[0].start) : '沒有待開始', 'text-blue-400')}
+        {stat('公共設備', stale ? `— / ${publicDevs.length}` : `${pubOn} / ${publicDevs.length}`, stale ? '無最新回報' : '現場回報為 ON', pubOn > 0 ? 'text-emerald-400' : 'text-slate-400')}
         {stat(
           '下一筆預約',
           upcoming[0] ? dur(upcoming[0].start - t) : '—',
-          upcoming[0] ? `球場${courtName(upcoming[0].court)?.letter ?? ''}・${tpeTime(upcoming[0].start)}・${upcoming[0].code}` : '無',
+          upcoming[0] ? `球場${courtName(upcoming[0].court)?.letter ?? '?'} 於 ${tpeTime(upcoming[0].start)}` : '無',
           'text-amber-400',
         )}
         {stat(
           'Hub 狀態',
           hub.label,
-          lastSeenMs === null ? '從未收到心跳' : `心跳 ${ago(lastSeenMs)}${skewMs === null ? '' : `・時差 ${skewMs} ms`}`,
+          lastSeenMs === null ? '無心跳' : `${ago(lastSeenMs)}${skewMs === null ? '' : ` (±${Math.abs(skewMs)}ms)`}`,
           hub.label === 'ONLINE' ? 'text-emerald-400' : hub.label === 'DEGRADED' ? 'text-amber-400' : 'text-red-400',
         )}
       </div>
@@ -328,36 +336,36 @@ export function IotDashboardClient({ ov, target, q, post }: { ov: Overview | nul
             const mine = res.filter((r) => r.courtId === ct.id)
             const cur = mine.find((r) => Date.parse(r.start) <= t && t < Date.parse(r.end))
             const next = mine.find((r) => Date.parse(r.start) > t)
-            const state = cur ? (cur.kind === 'BLOCKED' ? ['維護封場', 'bg-amber-500 text-slate-900'] : ['預約進行中', 'bg-emerald-600']) : next ? ['已預約', 'bg-blue-600'] : ['空閒', 'bg-slate-600']
+            const state = cur ? (cur.kind === 'BLOCKED' ? ['維護封場', 'bg-amber-500 text-slate-900'] : ['預約進行中', 'bg-emerald-500 text-slate-900']) : next ? ['已預約', 'bg-blue-500 text-slate-900'] : ['空閒', 'bg-slate-600 text-slate-200']
             return (
-              <div key={ct.id} className="rounded-lg bg-slate-900 p-3">
-                <div className="flex items-center justify-between">
+              <div key={ct.id} className="rounded-lg border border-slate-700 bg-slate-900 p-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
                   <div>
-                    <div className="text-lg font-bold">球場{ct.letter}</div>
-                    <div className="text-xs text-slate-400">{ct.name}</div>
+                    <div className="text-xl font-bold text-slate-100">球場{ct.letter}</div>
+                    <div className="text-xs text-slate-500">{ct.name}</div>
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${state[1]}`}>{state[0]}</span>
+                  <span className={`rounded px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${state[1]}`}>{state[0]}</span>
                 </div>
-                <div className="mt-2 rounded bg-slate-800 p-2 text-sm">
+                <div className="rounded border border-slate-700 bg-slate-800/50 p-3 mb-3">
                   {cur ? (
                     <>
-                      <div className="text-xs text-slate-400">
-                        目前 {tpeTime(Date.parse(cur.start))}–{tpeTime(Date.parse(cur.end))}
+                      <div className="text-xs text-slate-500 mb-1">
+                        進行中 {tpeTime(Date.parse(cur.start))}–{tpeTime(Date.parse(cur.end))}
                       </div>
-                      <div className="text-lg font-bold text-emerald-400">剩 {dur(Date.parse(cur.end) - t)}</div>
+                      <div className="text-2xl font-bold text-emerald-400">剩 {dur(Date.parse(cur.end) - t)}</div>
                     </>
                   ) : next ? (
                     <>
-                      <div className="text-xs text-slate-400">
+                      <div className="text-xs text-slate-500 mb-1">
                         下一場 {tpeTime(Date.parse(next.start))}–{tpeTime(Date.parse(next.end))}
                       </div>
-                      <div className="text-lg font-bold text-blue-400">{dur(Date.parse(next.start) - t)}後開始</div>
+                      <div className="text-2xl font-bold text-blue-400">{dur(Date.parse(next.start) - t)} 後</div>
                     </>
                   ) : (
-                    <div className="text-slate-400">今天沒有後續預約</div>
+                    <div className="text-sm text-slate-400">今天沒有後續預約</div>
                   )}
                 </div>
-                <div className="mt-2 space-y-2">
+                <div className="space-y-2">
                   {devices
                     .filter((d) => d.c.kind === 'COURT' && d.c.court === ct.letter)
                     .map((d) => (
@@ -371,12 +379,20 @@ export function IotDashboardClient({ ov, target, q, post }: { ov: Overview | nul
       </div>
 
       {/* 公共設備 */}
-      <div className="rounded-lg bg-slate-900 p-4">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-lg font-bold">公共設備監控</h3>
-          <span className="text-sm text-slate-400">
-            設備 {publicDevs.length}・運作中 {stale ? '—' : pubOn}・不一致 {publicDevs.filter((d) => d.mismatch).length}
-          </span>
+      <div className="rounded-lg border border-slate-700 bg-slate-900 p-4">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+          <h3 className="text-lg font-bold text-slate-100">公共設備監控</h3>
+          <div className="flex items-center gap-4 text-sm">
+            <span className="text-slate-400">
+              <span className="font-semibold text-slate-200">{publicDevs.length}</span> 設備
+            </span>
+            <span className={`font-semibold ${stale ? 'text-slate-500' : pubOn > 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
+              {stale ? '— / ' : `${pubOn} / `}{publicDevs.length} 運作中
+            </span>
+            <span className={`font-semibold ${publicDevs.filter((d) => d.mismatch).length > 0 ? 'text-amber-400' : 'text-slate-500'}`}>
+              {publicDevs.filter((d) => d.mismatch).length} 異常
+            </span>
+          </div>
         </div>
         {!plan ? (
           <p className="text-sm text-slate-400">組不出場館計畫：請確認場館代碼與迴路設定。</p>
@@ -388,8 +404,8 @@ export function IotDashboardClient({ ov, target, q, post }: { ov: Overview | nul
           </div>
         )}
         {reservedDevs.length > 0 && (
-          <div className="mt-3 text-xs text-slate-400">
-            預留迴路（僅顯示）：{reservedDevs.map((d) => `${d.c.no} ${d.c.name} ${d.actual ?? '未知'}`).join('・')}
+          <div className="mt-4 p-2 rounded bg-slate-800/50 border border-slate-700/50 text-xs text-slate-400">
+            <span className="font-semibold text-slate-500">預留迴路：</span> {reservedDevs.map((d) => `${d.c.no} ${d.c.name}`).join(' / ')}
           </div>
         )}
       </div>

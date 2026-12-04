@@ -51,12 +51,14 @@ export async function overview(v: EngineerVenue) {
   const [live, sim] = await Promise.all([safe(gateway.site(siteIdFor(v.siteCode, 'LIVE'))), safe(gateway.site(siteIdFor(v.siteCode, 'SIMULATOR')))])
   const plan = await buildSitePlan(v.id, now())
   const active = (v.target === 'LIVE' ? live : sim) as SiteSummary | null
+  const lock = await safe(gateway.lockState(activeId(v))).catch((e: Error) => ({ error: e.message }))
   return {
     venue: v,
     configured: true as const,
     activeSiteId: activeId(v),
     sites: { LIVE: live, SIMULATOR: sim },
     active,
+    lock,
     plan: plan
       ? {
           siteId: plan.siteId,

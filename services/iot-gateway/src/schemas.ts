@@ -51,6 +51,7 @@ export const heartbeat = z.object({
   uptimeSec: z.number().nonnegative(),
   planRev: z.number().int().nullable(),
   pendingEvents: z.number().int().nonnegative().optional(),
+  lockSeq: z.number().int().nonnegative().optional(),
 })
 
 export const ack = z.object({
@@ -114,6 +115,21 @@ const circuitDef = z.object({
   maxOnMinutes: z.number().int().positive().optional(),
 })
 
+const doorCode = z.object({
+  id: z.string().max(80),
+  code: z.string().regex(/^\d{4,10}$/),
+  validFrom: isoDate,
+  validTo: isoDate,
+  slotType: z.string().max(60),
+  doors: z.array(z.string().max(40)).min(1),
+})
+
+export const putLockCodes = z.object({
+  siteId: z.string().max(40),
+  window: z.object({ from: isoDate, to: isoDate }),
+  codes: z.array(doorCode).max(20_000),
+})
+
 export const sitePlan = z.object({
   contract: z.literal('gh-iot/1'),
   siteId: z.string(),
@@ -135,18 +151,7 @@ export const sitePlan = z.object({
   overrides: z
     .array(z.object({ circuit: circuitNo, state: onOff, hold, baseline: onOff.optional(), by: z.string().max(80).optional() }))
     .max(16),
-  doorCodes: z
-    .array(
-      z.object({
-        id: z.string().max(80),
-        code: z.string().regex(/^\d{4,10}$/),
-        validFrom: isoDate,
-        validTo: isoDate,
-        slotType: z.string().max(60),
-        doors: z.array(z.string().max(40)).min(1),
-      }),
-    )
-    .max(2000),
+  doorCodes: z.array(doorCode).max(2000),
   business: z.object({ openMinute: z.number().int(), closeMinute: z.number().int() }),
   audio: z.record(z.string()).optional(),
   cameras: z.array(z.object({ id: cameraId, name: z.string().max(80), court: z.string().max(20).optional() })).max(16).optional(),

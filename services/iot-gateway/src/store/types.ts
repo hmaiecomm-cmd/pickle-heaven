@@ -33,6 +33,38 @@ export interface LogUploadMeta {
   files: { name: LogFile; lines: number; bytes: number; truncated: boolean }[]
 }
 
+export interface LockCodeSetRow {
+  seq: number
+  hash: string
+  /** AES-GCM 加密後的 DoorCode[] */
+  ciphertext: string
+  count: number
+  windowFrom: Date
+  windowTo: Date
+  updatedAt: Date
+}
+
+export interface LockBatchRow {
+  seq: number
+  op: 'ADD' | 'DELETE'
+  count: number
+  /** AES-GCM 加密後的 DoorCode[]（ADD）或 id[]（DELETE） */
+  ciphertext: string
+  createdAt: Date
+}
+
+export interface PutLockCodes {
+  /** 寫入前讀到的 seq；不符代表其他 Gateway 剛寫入，回 null 由呼叫端重試 */
+  expectSeq: number
+  hash: string
+  ciphertext: string
+  count: number
+  windowFrom: Date
+  windowTo: Date
+  /** 依序遞增 seq 寫入的批次 */
+  batches: { op: 'ADD' | 'DELETE'; count: number; ciphertext: string }[]
+}
+
 export interface Store {
   // 場館
   getSite(siteId: string): Promise<SiteRow | null>
@@ -51,6 +83,12 @@ export interface Store {
   // 計畫（ciphertext 為 AES-GCM 加密後的 JSON）
   putPlan(siteId: string, hash: string, ciphertext: string, at: Date): Promise<{ rev: number; changed: boolean }>
   getPlan(siteId: string): Promise<{ rev: number; ciphertext: string } | null>
+
+  // 門鎖密碼（Lock Code）
+  getLockCodes(siteId: string): Promise<LockCodeSetRow | null>
+  putLockCodes(siteId: string, p: PutLockCodes, at: Date, keepBatches: number): Promise<{ seq: number } | null>
+  /** seq > afterSeq 的批次，由小到大 */
+  listLockBatches(siteId: string, afterSeq: number): Promise<LockBatchRow[]>
 
   // 指令
   enqueueCommand(c: { id: string; siteId: string; command: EdgeCommand; requestedBy: string | null; createdAt: Date; expiresAt: Date }): Promise<{ record: CommandRecord; created: boolean }>

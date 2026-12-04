@@ -1,6 +1,7 @@
 import 'server-only'
 import { signRequest, type CommandRecord, type EdgeCommand, type LogFile, type LogUploadSummary, type MediaSessionInfo, type NvrIndex, type TrafficEntry,
-  type SiteConnection, type ProvisionResponse, type PutPlanResponse, type SitePlan, type SiteSummary } from '@gh/iot-contract'
+  type SiteConnection, type ProvisionResponse, type PutPlanResponse, type SitePlan, type SiteSummary,
+  type LockCodeState, type PutLockCodesRequest, type PutLockCodesResponse } from '@gh/iot-contract'
 
 /**
  * 平台 → IoT Gateway（DigitalOcean）內部 API。
@@ -55,6 +56,9 @@ export const gateway = {
   sites: () => call<{ sites: SiteSummary[] }>('GET', '/internal/v1/sites'),
   credentials: (siteId: string, rotate = false) => call<ProvisionResponse>('POST', `/internal/v1/sites/${siteId}/credentials${rotate ? '?rotate=true' : ''}`),
   putPlan: (plan: SitePlan) => call<PutPlanResponse>('PUT', `/internal/v1/sites/${plan.siteId}/plan`, plan),
+  putLockCodes: (body: PutLockCodesRequest) => call<PutLockCodesResponse>('PUT', `/internal/v1/sites/${body.siteId}/lockcodes`, body),
+  /** 門鎖密碼同步摘要（不含密碼） */
+  lockState: (siteId: string) => call<LockCodeState>('GET', `/internal/v1/sites/${siteId}/lockcodes`),
   enqueue: (siteId: string, id: string, command: EdgeCommand, requestedBy: string, ttlSec?: number) =>
     call<CommandRecord>('POST', `/internal/v1/sites/${siteId}/commands`, { id, command, requestedBy, ttlSec }),
   commands: (siteId: string, limit = 50) => call<{ commands: CommandRecord[] }>('GET', `/internal/v1/sites/${siteId}/commands?limit=${limit}`),

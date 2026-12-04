@@ -5,6 +5,13 @@ import {
   HEADER_SIG,
   HEADER_TS,
   HEADER_SIM_EGRESS_IP,
+  LOCK_CODE_BATCH_KEEP,
+  diffLockCodes,
+  type DoorCode,
+  type LockCodeBatch,
+  type LockCodeState,
+  type LockCodeSyncResponse,
+  type PutLockCodesResponse,
   CLIP_MAX_SECONDS,
   LOG_UPLOAD_MAX_BYTES,
   MEDIA_SEGMENT_MAX_BYTES,
@@ -231,7 +238,8 @@ export function createApp({ cfg, store, rt, now = () => new Date() }: Deps) {
     const { cameOnline } = await store.touchSite(siteId, at, body.agentVersion)
     if (cameOnline) await store.enqueueWebhook({ kind: 'presence', siteId, online: true, lastSeenAt: at.toISOString(), agentVersion: body.agentVersion })
     const site = (await store.getSite(siteId))!
-    const res: HeartbeatResponse = { serverTime: at.toISOString(), planRev: site.planRev, clockSkewMs: Date.parse(body.localTime) - at.getTime() }
+    const lock = await store.getLockCodes(siteId)
+    const res: HeartbeatResponse = { serverTime: at.toISOString(), planRev: site.planRev, clockSkewMs: Date.parse(body.localTime) - at.getTime(), lockSeq: lock?.seq ?? 0 }
     const hb: HeartbeatLog = {
       at: at.toISOString(),
       ip: c.get('ip'),
@@ -241,10 +249,11 @@ export function createApp({ cfg, store, rt, now = () => new Date() }: Deps) {
       planRev: body.planRev ?? null,
       pendingEvents: body.pendingEvents ?? 0,
       agentVersion: body.agentVersion,
+      lockSeq: body.lockSeq ?? null,
     }
     await rt.pushList(`hb:${siteId}`, hb, HEARTBEAT_KEEP, CONN_TTL_MS)
     const prevNote = c.get('note')
-    c.set('note', `${prevNote ? `${prevNote}・` : ''}IP ${hb.ip}・場館計畫 rev ${body.planRev ?? '—'}／雲端 rev ${site.planRev}・時差 ${res.clockSkewMs} ms${body.pendingEvents ? `・待送事件 ${body.pendingEvents}` : ''}`)
+    c.set('note', `${prevNote ? `${prevNote}・` : ''}IP ${hb.ip}・場館計畫 rev ${body.planRev ?? '—'}／雲端 rev ${site.planRev}・時差 ${res.clockSkewMs} ms${lock ? `・門鎖密碼 seq ${body.lockSeq ?? 0}／${lock.seq}` : ''}${body.pendingEvents ? `・待送事件 ${body.pendingEvents}` : ''}`)
     return c.json(res)
   })
 
@@ -262,6 +271,40 @@ export function createApp({ cfg, store, rt, now = () => new Date() }: Deps) {
     const text = JSON.stringify({ ...plan, rev: p.rev })
     c.set('resBytes', Buffer.byteLength(text))
     c.set('note', `rev ${p.rev}・${plan.circuits.length} 路・${plan.timeline.length} 段時段・${plan.doorCodes.length} 組密碼・${plan.overrides.length} 個手動`)
+    return c.body(text, 200, { 'Content-Type': 'application/json; charset=utf-8' })
+  })
+
+  /** 門鎖密碼同步：?since=地端 seq。最新回 304；連續增量回 INCREMENTAL；其餘回 FULL_SYNC */
+  edge.get('/lockcodes', async (c) => {
+    const siteId = c.get('siteId')
+    const since = Math.max(0, Math.floor(Number(c.req.query('since') ?? 0) || 0))
+    const cur = await store.getLockCodes(siteId)
+    if (!cur) throw fail(404, 'NO_LOCKCODES', '平台尚未同步門鎖密碼')
+    if (since === cur.seq) {
+      c.set('note', `門鎖密碼 seq ${cur.seq} 已是最新`)
+      return c.body(null, 304)
+    }
+    const window = { from: cur.windowFrom.toISOString(), to: cur.windowTo.toISOString() }
+    let res: LockCodeSyncResponse | null = null
+    if (since > 0 && since < cur.seq) {
+      const rows = await store.listLockBatches(siteId, since)
+      if (rows.length === cur.seq - since && rows[0]?.seq === since + 1) {
+        const batches: LockCodeBatch[] = rows.map((r) =>
+          r.op === 'ADD'
+            ? { seq: r.seq, op: 'ADD', at: r.createdAt.toISOString(), codes: decryptJson<DoorCode[]>(cfg.dataKey, r.ciphertext) }
+            : { seq: r.seq, op: 'DELETE', at: r.createdAt.toISOString(), deleteIds: decryptJson<string[]>(cfg.dataKey, r.ciphertext) },
+        )
+        res = { mode: 'INCREMENTAL', seq: cur.seq, window, batches }
+        c.set('note', `INCREMENTAL ${since}→${cur.seq}：${rows.map((r) => `${r.op} ${r.count}`).join('、')}`)
+      }
+    }
+    if (!res) {
+      res = { mode: 'FULL_SYNC', seq: cur.seq, window, codes: decryptJson<DoorCode[]>(cfg.dataKey, cur.ciphertext) }
+      c.set('note', `FULL_SYNC seq ${cur.seq}・${cur.count} 組密碼（地端 seq ${since}）`)
+    }
+    const text = JSON.stringify(res)
+    c.set('resBytes', Buffer.byteLength(text))
+    c.header('Cache-Control', 'no-store')
     return c.body(text, 200, { 'Content-Type': 'application/json; charset=utf-8' })
   })
 
@@ -453,6 +496,60 @@ export function createApp({ cfg, store, rt, now = () => new Date() }: Deps) {
     if (plan.siteId !== id) throw fail(422, 'VALIDATION', 'plan.siteId 與網址不符')
     const r = await store.putPlan(id, planHash(plan as unknown as Record<string, unknown>), encryptJson(cfg.dataKey, plan), now())
     if (r.changed) await rt.notify(id)
+    return c.json(r)
+  })
+
+  /** 平台送完整 30 天門鎖密碼；Gateway 比對上一版產生 DELETE／ADD 批次，內容相同不遞增 seq */
+  internal.put('/sites/:siteId/lockcodes', async (c) => {
+    const id = siteParam(c)
+    await mustSite(id)
+    const body = parse(S.putLockCodes, c.get('body'))
+    if (body.siteId !== id) throw fail(422, 'VALIDATION', 'siteId 與網址不符')
+    if (Date.parse(body.window.from) >= Date.parse(body.window.to)) throw fail(422, 'VALIDATION', 'window.from 必須早於 window.to')
+    const ids = new Set(body.codes.map((x) => x.id))
+    if (ids.size !== body.codes.length) throw fail(422, 'VALIDATION', '密碼 id 重複')
+    const codes = [...body.codes].sort((a, b) => a.id.localeCompare(b.id))
+    const hash = planHash({ codes })
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const cur = await store.getLockCodes(id)
+      if (cur && cur.hash === hash) {
+        const r: PutLockCodesResponse = { seq: cur.seq, changed: false, added: 0, deleted: 0, count: cur.count }
+        return c.json(r)
+      }
+      const prev = cur ? decryptJson<DoorCode[]>(cfg.dataKey, cur.ciphertext) : []
+      const { add, del } = cur ? diffLockCodes(prev, codes) : { add: codes, del: [] }
+      const batches = [
+        ...(del.length ? [{ op: 'DELETE' as const, count: del.length, ciphertext: encryptJson(cfg.dataKey, del) }] : []),
+        ...(add.length ? [{ op: 'ADD' as const, count: add.length, ciphertext: encryptJson(cfg.dataKey, add) }] : []),
+      ]
+      const w = await store.putLockCodes(
+        id,
+        { expectSeq: cur?.seq ?? 0, hash, ciphertext: encryptJson(cfg.dataKey, codes), count: codes.length, windowFrom: new Date(body.window.from), windowTo: new Date(body.window.to), batches },
+        now(),
+        LOCK_CODE_BATCH_KEEP,
+      )
+      if (!w) continue
+      if (batches.length) await rt.notify(id)
+      const r: PutLockCodesResponse = { seq: w.seq, changed: true, added: add.length, deleted: del.length, count: codes.length }
+      return c.json(r)
+    }
+    throw fail(409, 'CONFLICT', '門鎖密碼同時被更新，請重試')
+  })
+  /** 門鎖密碼同步摘要（不含密碼） */
+  internal.get('/sites/:siteId/lockcodes', async (c) => {
+    const id = siteParam(c)
+    await mustSite(id)
+    const cur = await store.getLockCodes(id)
+    if (!cur) throw fail(404, 'NO_LOCKCODES', '平台尚未同步門鎖密碼')
+    const rows = await store.listLockBatches(id, Math.max(0, cur.seq - 30))
+    const r: LockCodeState = {
+      siteId: id,
+      seq: cur.seq,
+      count: cur.count,
+      window: { from: cur.windowFrom.toISOString(), to: cur.windowTo.toISOString() },
+      updatedAt: cur.updatedAt.toISOString(),
+      batches: rows.map((b) => ({ seq: b.seq, op: b.op, at: b.createdAt.toISOString(), count: b.count })).reverse(),
+    }
     return c.json(r)
   })
 
