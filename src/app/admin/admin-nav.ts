@@ -55,6 +55,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: '球館基本資料', href: '/admin/settings', permission: 'settings', exact: true },
       { label: '官網頁面管理', href: '/admin/home', permission: 'settings' },
       { label: '商品上架／商品設定', href: '/admin/settings/products', permission: 'marketing' },
+      { label: '供應商管理', href: '/admin/suppliers', permission: 'marketing' },
       { label: '平台訂購', href: '/admin/settings/subscription', permission: 'settings' },
       { label: '金流與發票設定', href: '/admin/settings/payments', permission: 'settings' },
       { label: '後台操作紀錄', href: '/admin/audit', permission: 'audit' },

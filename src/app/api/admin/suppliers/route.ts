@@ -1,21 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { pagePermission } from '@/lib/admin-auth'
-import { prisma } from '@/lib/db'
+import { createSupplier, listSuppliers } from '@/server/supplier-admin'
+import { supplierError } from '@/server/supplier-route-errors'
 
-export async function GET(request: NextRequest) {
+export const dynamic = 'force-dynamic'
+
+export async function GET() {
+  const ctx = await pagePermission('marketing')
+  if (ctx === 'forbidden') return NextResponse.json({ error: '無權限' }, { status: 403 })
+  return NextResponse.json({ data: await listSuppliers() })
+}
+
+export async function POST(req: NextRequest) {
+  const ctx = await pagePermission('marketing')
+  if (ctx === 'forbidden') return NextResponse.json({ error: '無權限' }, { status: 403 })
   try {
-    if ((await pagePermission('marketing')) === 'forbidden') {
-      return NextResponse.json({ error: '無權限' }, { status: 403 })
-    }
-
-    const suppliers = await prisma.supplier.findMany({
-      where: { active: true },
-      orderBy: { name: 'asc' },
-    })
-
-    return NextResponse.json(suppliers)
-  } catch (error) {
-    console.error('[API] GET suppliers error:', error)
-    return NextResponse.json({ error: '取得供應商失敗' }, { status: 500 })
+    return NextResponse.json(await createSupplier(await req.json(), ctx.username), { status: 201 })
+  } catch (e) {
+    return supplierError(e)
   }
 }

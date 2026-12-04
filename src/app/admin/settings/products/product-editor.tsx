@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Check, ImagePlus, Pencil, Plus, Search, Tags, Trash2, Upload, X } from 'lucide-react'
 import { Pill } from '@/components/admin/page-bits'
 import { useToast } from '@/components/ui/toast'
+import { PRODUCT_SOURCE, SUPPLIER_STATUS, bpToPercent, percentToBp } from '@/lib/supplier-labels'
 
 export interface CategoryRow {
   id: string
@@ -24,11 +25,64 @@ interface Product {
   description: string | null
   images: Array<{ id: string; url: string; isCover: boolean }>
   inventory: { currentQuantity: number; availableQuantity: number } | null
+  sourceType: 'OWN' | 'SUPPLIER' | 'AFFILIATE'
+  supplierId: string | null
+  externalProductId: string | null
+  externalVariantId: string | null
+  externalUrl: string | null
+  supplierCost: number | null
+  commissionRateOverride: number | null
+  estimatedShipDays: number | null
+  supplierReviewStatus: string
+  showThirdPartyShippingLabel: boolean
+  showSupplierName: boolean
+  autoDelistOnLowStock: boolean
+  autoDelistOnSupplierDelist: boolean
+  priceChangeRequiresReview: boolean
+  autoSyncStock: boolean
 }
 
-type Form = { name: string; sku: string; categoryId: string; price: string; msrp: string; description: string; initialStock: string }
+export interface SupplierOption {
+  id: string
+  name: string
+  code: string
+  status: string
+}
 
-const EMPTY_FORM: Form = { name: '', sku: '', categoryId: '', price: '', msrp: '', description: '', initialStock: '0' }
+const FLAG_LABELS = {
+  showThirdPartyShippingLabel: '前台顯示「第三方供應商出貨」',
+  showSupplierName: '前台顯示供應商名稱',
+  autoDelistOnLowStock: '庫存不足時自動下架',
+  autoDelistOnSupplierDelist: '供應商下架時同步下架',
+  priceChangeRequiresReview: '價格變動需重新審核',
+  autoSyncStock: '庫存變動自動同步',
+} as const
+type FlagKey = keyof typeof FLAG_LABELS
+
+type Form = {
+  name: string
+  sku: string
+  categoryId: string
+  price: string
+  msrp: string
+  description: string
+  initialStock: string
+  sourceType: Product['sourceType']
+  supplierId: string
+  externalProductId: string
+  externalVariantId: string
+  externalUrl: string
+  supplierCost: string
+  commissionPercent: string
+  estimatedShipDays: string
+} & Record<FlagKey, boolean>
+
+const NO_FLAGS: Record<FlagKey, boolean> = { showThirdPartyShippingLabel: false, showSupplierName: false, autoDelistOnLowStock: false, autoDelistOnSupplierDelist: false, priceChangeRequiresReview: false, autoSyncStock: false }
+const EMPTY_FORM: Form = {
+  name: '', sku: '', categoryId: '', price: '', msrp: '', description: '', initialStock: '0',
+  sourceType: 'OWN', supplierId: '', externalProductId: '', externalVariantId: '', externalUrl: '', supplierCost: '', commissionPercent: '', estimatedShipDays: '',
+  ...NO_FLAGS,
+}
 const input = 'h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm'
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -38,11 +92,19 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+const str = (n: number | null) => (n == null ? '' : String(n))
+
 function formOf(p: Product): Form {
-  return { name: p.name, sku: p.sku, categoryId: p.categoryId, price: String(p.price), msrp: p.msrp == null ? '' : String(p.msrp), description: p.description ?? '', initialStock: '0' }
+  return {
+    name: p.name, sku: p.sku, categoryId: p.categoryId, price: String(p.price), msrp: str(p.msrp), description: p.description ?? '', initialStock: '0',
+    sourceType: p.sourceType, supplierId: p.supplierId ?? '', externalProductId: p.externalProductId ?? '', externalVariantId: p.externalVariantId ?? '', externalUrl: p.externalUrl ?? '',
+    supplierCost: str(p.supplierCost), commissionPercent: bpToPercent(p.commissionRateOverride), estimatedShipDays: str(p.estimatedShipDays),
+    showThirdPartyShippingLabel: p.showThirdPartyShippingLabel, showSupplierName: p.showSupplierName, autoDelistOnLowStock: p.autoDelistOnLowStock,
+    autoDelistOnSupplierDelist: p.autoDelistOnSupplierDelist, priceChangeRequiresReview: p.priceChangeRequiresReview, autoSyncStock: p.autoSyncStock,
+  }
 }
 
-export function ProductEditor({ categories: initialCategories }: { categories: CategoryRow[] }) {
+export function ProductEditor({ categories: initialCategories, suppliers }: { categories: CategoryRow[]; suppliers: SupplierOption[] }) {
   const { toast } = useToast()
   const [categories, setCategories] = React.useState(initialCategories)
   const [products, setProducts] = React.useState<Product[]>([])
@@ -106,14 +168,30 @@ export function ProductEditor({ categories: initialCategories }: { categories: C
     setMode('new')
   }
 
-  const payload = () => ({
-    name: form.name,
-    sku: form.sku,
-    categoryId: form.categoryId,
-    price: form.price === '' ? undefined : Number(form.price),
-    msrp: form.msrp === '' ? null : Number(form.msrp),
-    description: form.description,
-  })
+  const payload = () => {
+    const base = {
+      name: form.name,
+      sku: form.sku,
+      categoryId: form.categoryId,
+      price: form.price === '' ? undefined : Number(form.price),
+      msrp: form.msrp === '' ? null : Number(form.msrp),
+      description: form.description,
+      sourceType: form.sourceType,
+    }
+    if (form.sourceType === 'OWN') return base
+    const flags = Object.fromEntries((Object.keys(FLAG_LABELS) as FlagKey[]).map((k) => [k, form[k]]))
+    return {
+      ...base,
+      ...flags,
+      supplierId: form.supplierId || null,
+      externalProductId: form.externalProductId,
+      externalVariantId: form.externalVariantId,
+      externalUrl: form.externalUrl,
+      supplierCost: form.supplierCost === '' ? null : Number(form.supplierCost),
+      commissionRateOverride: percentToBp(form.commissionPercent),
+      estimatedShipDays: form.estimatedShipDays === '' ? null : Number(form.estimatedShipDays),
+    }
+  }
 
   const save = () =>
     run(async () => {
@@ -208,7 +286,10 @@ export function ProductEditor({ categories: initialCategories }: { categories: C
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">{p.name}</span>
-                    <Pill tone={p.published ? 'green' : 'gray'}>{p.published ? '上架中' : '草稿'}</Pill>
+                    <span className="flex gap-1">
+                      {p.sourceType !== 'OWN' && <Pill tone="violet">{p.sourceType === 'SUPPLIER' ? '供應商' : '導流'}</Pill>}
+                      <Pill tone={p.published ? 'green' : 'gray'}>{p.published ? '上架中' : '草稿'}</Pill>
+                    </span>
                   </div>
                   <div className="text-zinc-500">
                     {p.sku}・NT${p.price.toLocaleString()}・庫存 {p.inventory?.availableQuantity ?? 0}
@@ -250,6 +331,7 @@ export function ProductEditor({ categories: initialCategories }: { categories: C
                   </Field>
                 )}
               </div>
+              <SourceFields form={form} setForm={setForm} suppliers={suppliers} />
               <Field label="商品描述">
                 <textarea value={form.description} onChange={set('description')} rows={4} maxLength={2000} className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm" />
               </Field>
@@ -278,6 +360,17 @@ export function ProductEditor({ categories: initialCategories }: { categories: C
                 <Info label="原價" value={selected.msrp != null ? `NT$${selected.msrp.toLocaleString()}` : '—'} />
                 <Info label="可用庫存" value={`${selected.inventory?.availableQuantity ?? 0} 件`} />
               </div>
+              {selected.sourceType !== 'OWN' && (
+                <div className="rounded-lg bg-zinc-50 p-3 text-xs text-zinc-700">
+                  <p className="font-semibold">{PRODUCT_SOURCE[selected.sourceType]}</p>
+                  <p>
+                    {selected.supplierId ? `供應商：${suppliers.find((s) => s.id === selected.supplierId)?.name ?? '（已停用）'}・` : ''}
+                    外部編號 {selected.externalProductId || '—'}・成本 {selected.supplierCost != null ? `NT$${selected.supplierCost.toLocaleString()}` : '—'}
+                    {selected.supplierCost != null && `・售價 − 成本 NT$${(selected.price - selected.supplierCost).toLocaleString()}`}
+                  </p>
+                  <p className="mt-1 text-amber-700">供應商／聯盟商品目前只能建檔，還不能上架（前台顯示與自動傳單給供應商尚未完成）。</p>
+                </div>
+              )}
               {selected.description && <p className="whitespace-pre-wrap text-zinc-700">{selected.description}</p>}
               <p className="text-xs text-zinc-500">庫存數量請到「預約與訂單 → 商品進貨管理／庫存異動紀錄」管理。</p>
               <div className="flex flex-wrap gap-2 pt-2">
@@ -342,6 +435,68 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="text-xs font-medium text-zinc-600">{label}</span>
       {children}
     </label>
+  )
+}
+
+function SourceFields({ form, setForm, suppliers }: { form: Form; setForm: (f: Form) => void; suppliers: SupplierOption[] }) {
+  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value })
+  const external = form.sourceType !== 'OWN'
+  return (
+    <div className="space-y-3 rounded-xl border border-zinc-200 p-3">
+      <Field label="商品來源">
+        <select
+          value={form.sourceType}
+          onChange={(e) => {
+            const sourceType = e.target.value as Form['sourceType']
+            // 第一次改成外部來源時，預設在前台標示第三方出貨與供應商名稱
+            const defaults = form.sourceType === 'OWN' && sourceType !== 'OWN' ? { showThirdPartyShippingLabel: true, showSupplierName: true } : {}
+            setForm({ ...form, sourceType, ...defaults })
+          }}
+          className={input}
+        >
+          {Object.entries(PRODUCT_SOURCE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </Field>
+      {external && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={form.sourceType === 'SUPPLIER' ? '供應商 *' : '供應商（選填）'}>
+              <select value={form.supplierId} onChange={set('supplierId')} className={input}>
+                <option value="">— 請選擇 —</option>
+                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}（{SUPPLIER_STATUS[s.status]?.label ?? s.status}）</option>)}
+              </select>
+            </Field>
+            <Field label="外部商品編號">
+              <input value={form.externalProductId} onChange={set('externalProductId')} className={input} maxLength={100} />
+            </Field>
+            <Field label="外部規格編號">
+              <input value={form.externalVariantId} onChange={set('externalVariantId')} className={input} maxLength={100} />
+            </Field>
+            <Field label={form.sourceType === 'AFFILIATE' ? '導流連結 *' : '供應商商品連結'}>
+              <input value={form.externalUrl} onChange={set('externalUrl')} className={input} placeholder="https://" />
+            </Field>
+            <Field label="供應商成本價（元）">
+              <input type="number" min={0} step={1} value={form.supplierCost} onChange={set('supplierCost')} className={input} />
+            </Field>
+            <Field label="佣金比例（%，留空用供應商預設）">
+              <input type="number" min={0} max={100} step={0.01} value={form.commissionPercent} onChange={set('commissionPercent')} className={input} />
+            </Field>
+            <Field label="預計出貨天數">
+              <input type="number" min={0} max={365} step={1} value={form.estimatedShipDays} onChange={set('estimatedShipDays')} className={input} />
+            </Field>
+          </div>
+          {suppliers.length === 0 && <p className="text-xs text-amber-700">尚未建立供應商，請先到「系統設定 → 供應商管理」新增。</p>}
+          <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+            {(Object.keys(FLAG_LABELS) as FlagKey[]).map((k) => (
+              <label key={k} className="flex items-center gap-2 text-xs text-zinc-700">
+                <input type="checkbox" checked={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.checked })} />
+                {FLAG_LABELS[k]}
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   )
 }
 

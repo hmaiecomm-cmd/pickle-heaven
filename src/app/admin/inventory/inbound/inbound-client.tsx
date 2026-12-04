@@ -30,7 +30,7 @@ export function InboundClient() {
     try {
       const res = await fetch('/api/admin/suppliers')
       if (!res.ok) throw new Error('取得供應商失敗')
-      setSuppliers(await res.json())
+      setSuppliers((await res.json()).data ?? [])
     } catch (err) {
       toast(err instanceof Error ? err.message : '取得供應商失敗', 'error')
     }
