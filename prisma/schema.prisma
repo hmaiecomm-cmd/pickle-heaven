@@ -245,6 +245,69 @@ enum InventoryTransactionType {
   UNRESERVATION // 取消保留
 }
 
+// ════════════════════════════════════════════════════════════════
+// 第三方供應商相關 enum（2026-12-04）
+// ════════════════════════════════════════════════════════════════
+
+enum SupplierApiAuthType {
+  NONE // 無認證
+  API_KEY // API Key 方式
+  OAUTH2 // OAuth 2.0
+}
+
+enum SupplierStatus {
+  DRAFT // 草稿
+  PENDING_REVIEW // 待審核
+  AUTHORIZED // 已授權
+  SUSPENDED // 已停用
+  API_ERROR // API 異常
+  TERMINATED // 合作結束
+}
+
+enum SupplierIntegrationMode {
+  API // 有 API 整合
+  AFFILIATE // 聯盟導流（無 API）
+  MANUAL // 人工代下單（無 API）
+}
+
+enum CommissionType {
+  PERCENTAGE // 百分比
+  FIXED // 固定金額
+}
+
+enum SupplierImportStatus {
+  PENDING_REVIEW // 待審核
+  APPROVED // 已審核（可上架）
+  LISTED // 已上架
+  DELISTED // 已下架
+  SYNC_ERROR // 同步異常
+  SUPPLIER_DELETED // 供應商已刪除該商品
+}
+
+enum ProductSourceType {
+  OWN // 自有商品
+  SUPPLIER // 供應商商品
+  AFFILIATE // 聯盟導流商品
+}
+
+enum ProductReviewStatus {
+  APPROVED // 已審核
+  PENDING_REVIEW // 待審核（通常因價格變動）
+}
+
+enum SupplierOrderStatus {
+  PENDING // 待傳送
+  SENT // 已傳送供應商
+  ACCEPTED // 供應商已接單
+  REJECTED // 供應商拒絕
+  PREPARING // 備貨中
+  PARTIALLY_PREPARED // 部分備貨
+  SHIPPED // 已出貨
+  COMPLETED // 已完成
+  CANCELLED // 已取消
+  API_ERROR // API 錯誤
+}
+
 /// 會員（以 LINE userId 為主要識別）
 model User {
   id               String          @id @default(cuid())
@@ -3069,11 +3132,35 @@ model Product {
   /// 低庫存警告閾值
   lowStockThreshold Int             @default(10)
 
+  // 商品來源（2026-12-04 新增）
+  sourceType        ProductSourceType @default(OWN) // 自有／供應商／聯盟
+  supplierId        String? // 供應商 ID（sourceType=SUPPLIER 時必填）
+  externalProductId String? // 供應商端商品編號
+  externalVariantId String? // 供應商端規格編號
+  externalUrl       String? // 供應商商品連結或聯盟導流連結
+  supplierCost      Int? // 採購成本價
+  commissionRateOverride Int? // 覆寫供應商預設佣金比例（百分比 × 100）
+  estimatedShipDays Int? // 預計出貨天數
+
+  // 顯示設定
+  showThirdPartyShippingLabel Boolean @default(false) // 前台顯示「第三方供應商出貨」
+  showSupplierName Boolean @default(false) // 前台顯示供應商名稱
+
+  // 自動化規則
+  autoDelistOnLowStock Boolean @default(false) // 庫存不足時自動下架
+  autoDelistOnSupplierDelist Boolean @default(false) // 供應商下架時自動下架
+  priceChangeRequiresReview Boolean @default(false) // 價格變動需要重新審核
+  autoSyncStock Boolean @default(false) // 庫存自動同步
+
+  // 審核狀態
+  supplierReviewStatus ProductReviewStatus @default(APPROVED) // APPROVED（已審核）/ PENDING_REVIEW（待審核，通常因價格變動）
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   venue         Venue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
   category      ProductCategory     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  supplier      Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   inventory     ProductInventory?
   orderItems    ProductOrderItem[]
   cartItems     CartProduct[]
@@ -3081,11 +3168,15 @@ model Product {
   shipmentItems ShipmentItem[]
   suppliers     ProductSupplier[]
   images        ProductImage[]      @relation("ProductImages")
+  supplierImports SupplierProductImport[] @relation("ProductImports")
+  supplierOrderItems SupplierOrderItem[]
 
   @@index([venueId])
   @@index([categoryId])
   @@index([published])
   @@index([status])
+  @@index([sourceType])
+  @@index([supplierId])
 }
 
 /// 商品庫存
@@ -3453,33 +3544,235 @@ model PlatformWebhookLog {
 }
 
 /**
+ * ─────────────────────────── 第三方供應商 ───────────────────────────
+ */
+
+/// 供應商 API 呼叫日誌
+model SupplierApiLog {
+  id             String  @id @default(cuid())
+  supplierId     String
+  action         String  // syncProducts / createOrder / getOrder / cancelOrder / getShipment / requestRefund / testConnection
+  environment    String  @default("TEST") // TEST / PRODUCTION
+  requestPayload Json? // 請求內容（已遮罩敏感欄位）
+  responsePayload Json? // 回應內容
+  httpStatus     Int?
+  success        Boolean @default(false)
+  errorMessage   String?
+  durationMs     Int? // 執行耗時（毫秒）
+  idempotencyKey String? // 冪等鍵，防重複呼叫
+  createdAt      DateTime @default(now())
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId, createdAt])
+  @@index([action])
+  @@index([environment])
+  @@index([idempotencyKey])
+}
+
+/// 供應商 Webhook 日誌
+model SupplierWebhookLog {
+  id           String  @id @default(cuid())
+  supplierId   String
+  eventType    String // 事件型別，例如 order.shipped / inventory.updated
+  signatureValid Boolean @default(false) // 簽章驗證結果
+  signature    String? // 雜湊後的簽章
+  rawPayload   Json
+  processed    Boolean @default(false)
+  processedAt  DateTime?
+  error        String?
+  createdAt    DateTime @default(now())
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId, createdAt])
+  @@index([eventType])
+  @@index([processed])
+}
+
+/// 供應商商品導入（待審核佇列）
+model SupplierProductImport {
+  id                String              @id @default(cuid())
+  supplierId        String
+  externalProductId String // 供應商端商品 ID
+  externalVariantId String? // 供應商端規格 ID
+
+  // 商品資訊快照
+  name              String
+  description       String?
+  images            Json? // 圖片 URL 陣列 JSON
+  specifications    Json? // 規格 JSON
+  brand             String?
+  barcode           String?
+
+  // 庫存與定價
+  supplierCost      Int? // 採購成本價
+  supplierStock     Int? // 供應商端庫存
+  supplierListed    Boolean @default(true) // 供應商端是否上架
+
+  // 原始回傳資料
+  rawData           Json // 供應商 API 完整回傳
+
+  // 審核相關
+  status            SupplierImportStatus @default(PENDING_REVIEW)
+  syncError         String? // 同步失敗原因
+  productId         String? // 審核通過後關聯到的 Product ID
+
+  importedAt        DateTime @default(now())
+  reviewedAt        DateTime?
+  reviewedBy        String? // 審核人員
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product  Product? @relation("ProductImports", fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([supplierId, externalProductId, externalVariantId])
+  @@index([supplierId, status])
+  @@index([status])
+  @@index([productId])
+}
+
+/**
  * ─────────────────────────── 進出貨管理 ───────────────────────────
  */
 
-/// 供應商
+/// 供應商（平台層級共用，可被多場館使用；venueId 保留以相容舊資料）
 model Supplier {
-  id              String   @id @default(cuid())
-  venueId         String
-  name            String
+  id              String                @id @default(cuid())
+  venueId         String? // 廢棄中；新建供應商不需填寫，改為平台層級共用
+  /// 供應商代碼（例如 SUP-001）
+  code            String                @unique
+  name            String // 供應商名稱
+
+  // 公司資訊
+  companyName     String? // 公司名稱
+  taxId           String? // 統一編號
+  website         String? // 官網網址
+
+  // 聯絡資訊
   contactName     String?
   contactPhone    String?
   email           String?
   address         String?
-  /// 供應商代碼（例如 SUP-001）
-  code            String   @unique
-  /// 預設交貨期（天數）
-  defaultLeadDays Int      @default(7)
+
+  // API 串接
+  apiBaseUrl      String? // API 端點 URL
+  apiAuthType     SupplierApiAuthType @default(NONE)
+  apiKeyEncrypted String? // 加密存儲的 API Key
+  apiSecretEncrypted String? // 加密存儲的 API Secret
+  oauthTokenEncrypted String? // 加密存儲的 OAuth Token
+  oauthRefreshTokenEncrypted String? // 加密存儲的 OAuth Refresh Token
+  apiVersion      String? // API 版本（例如 v1、v2）
+
+  // Webhook
+  webhookUrl      String? // Webhook 接收端點
+  webhookSecretEncrypted String? // 加密存儲的 Webhook 祕密
+
+  // 狀態與模式
+  status          SupplierStatus       @default(DRAFT)
+  integrationMode SupplierIntegrationMode @default(API)
+
+  // 合作條件
+  cooperationStartDate DateTime?
+  cooperationEndDate   DateTime?
+  settlementCycle      String           @default("MONTHLY") // WEEKLY/BIWEEKLY/MONTHLY/CUSTOM
+  returnPolicy         String? // 退貨規則
+  refundPolicy         String? // 退款規則
+  /// 預設出貨天數
+  defaultLeadDays      Int               @default(7)
+  shippingLeadTimeDays Int? // 配送天數（額外說明）
+  shippingMethods      Json? // 配送方式 JSON 陣列
+  afterSalesResponsibility String? // 售後責任歸屬
+
+  // 佣金
+  commissionType  CommissionType       @default(PERCENTAGE)
+  commissionRate  Int                  @default(0) // 百分比 × 100 或固定金額
+
+  // 連線監測
+  lastConnectionAt DateTime?
+  lastSyncAt      DateTime?
+  lastSuccessAt   DateTime?
+  lastHttpStatus  Int?
+  lastErrorMessage String?
+  failureCount    Int                  @default(0)
+
+  // 其他
   remark          String?
-  active          Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  active          Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
-  venue            Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  purchaseOrders   PurchaseOrder[]
-  productSuppliers ProductSupplier[]
+  venue              Venue?              @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  purchaseOrders     PurchaseOrder[]
+  productSuppliers   ProductSupplier[]
+  apiLogs            SupplierApiLog[]
+  webhookLogs        SupplierWebhookLog[]
+  productImports     SupplierProductImport[]
+  products           Product[] // 供應商提供的商品
+  supplierOrders     SupplierOrder[]
 
-  @@index([venueId, active])
   @@index([code])
+  @@index([status])
+  @@index([active])
+  @@index([integrationMode])
+}
+
+/// 供應商訂單（拆單用，第三階段邏輯實現）
+model SupplierOrder {
+  id               String               @id @default(cuid())
+  code             String               @unique // 格式：SUP-YYYYMMDD-XXXX
+  platformOrderId  String // 關聯到平台訂單 ProductOrder
+  supplierId       String
+
+  // 訂單狀態
+  status           SupplierOrderStatus  @default(PENDING)
+
+  // 財務資訊
+  purchaseCostTotal Int                 @default(0) // 採購總成本
+  commissionAmount Int                 @default(0) // 平台佣金
+  settlementAmount Int                 @default(0) // 供應商應得
+
+  // 物流資訊
+  supplierTrackingNumber String? // 供應商物流編號
+  shippingCompany  String? // 物流公司
+
+  // API 互動
+  apiRequestAt     DateTime?
+  apiResponseAt    DateTime?
+  apiResponseRaw   Json? // 供應商 API 原始回應
+  idempotencyKey   String @unique // 防重複建立
+  retryCount       Int    @default(0)
+  lastError        String?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  items    SupplierOrderItem[]
+
+  @@index([supplierId, status])
+  @@index([platformOrderId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+/// 供應商訂單明細
+model SupplierOrderItem {
+  id               String   @id @default(cuid())
+  supplierOrderId  String
+  productOrderItemId String? // 關聯到 ProductOrderItem
+  productId        String
+  quantity         Int
+  supplierCost     Int? // 該項商品的供應商成本
+  createdAt        DateTime @default(now())
+
+  supplierOrder SupplierOrder @relation(fields: [supplierOrderId], references: [id], onDelete: Cascade)
+  product       Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([supplierOrderId])
+  @@index([productId])
 }
 
 /// 進貨單（採購單）
@@ -3630,58 +3923,6 @@ model ProductImage {
   isCover   Boolean  @default(false)
   sortOrder Int      @default(0)
   product   Product  @relation("ProductImages", fields: [productId], references: [id], onDelete: Cascade)
-  @@index([productId])
-}
-
-model InventoryAdjustment {
-  id        String   @id @default(cuid())
-  productId String
-  quantity  Int
-  reason    String
-  createdBy String
-  createdAt DateTime @default(now())
-  @@index([productId])
-}
-
-model InboundOrder {
-  id        String   @id @default(cuid())
-  orderId   String   @unique
-  venueId   String
-  status    String   @default("PENDING")
-  createdAt DateTime @default(now())
-  items     InboundItem[]
-  @@index([venueId])
-  @@index([status])
-}
-
-model InboundItem {
-  id        String   @id @default(cuid())
-  orderId   String
-  productId String
-  quantity  Int
-  order     InboundOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  @@index([orderId])
-  @@index([productId])
-}
-
-model OutboundOrder {
-  id        String   @id @default(cuid())
-  orderId   String   @unique
-  venueId   String
-  status    String   @default("PENDING")
-  createdAt DateTime @default(now())
-  items     OutboundItem[]
-  @@index([venueId])
-  @@index([status])
-}
-
-model OutboundItem {
-  id        String   @id @default(cuid())
-  orderId   String
-  productId String
-  quantity  Int
-  order     OutboundOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  @@index([orderId])
   @@index([productId])
 }
 
