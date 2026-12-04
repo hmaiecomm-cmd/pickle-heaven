@@ -10,7 +10,7 @@
 import { NextRequest } from 'next/server'
 import { pagePermission } from '@/lib/admin-auth'
 import { gatewayErrorResponse } from '@/server/iot/edge-logs'
-import { commandsView, engineerVenues, errorsView, mediaView, mustVenue, nvrIndexView, overview, sendCommand, setTarget, todayView, trafficView, connectionView } from '@/server/iot/engineer'
+import { commandsView, engineerVenues, errorsView, mediaView, mustVenue, nvrIndexView, overview, sendCommand, setTarget, targetHistoryView, todayView, trafficView, connectionView } from '@/server/iot/engineer'
 import { gateway } from '@/server/iot/gateway-client'
 import { normalizeTarget } from '@/server/iot/site-id'
 import { pushSitePlan } from '@/server/iot/sync'
@@ -29,6 +29,7 @@ export async function GET(req: NextRequest) {
     if (view === 'commands') return Response.json(await commandsView(v))
     if (view === 'connection') return Response.json(await connectionView(v))
     if (view === 'today') return Response.json(await todayView(ctx, v))
+    if (view === 'targetHistory') return Response.json(await targetHistoryView(ctx, v))
     if (view === 'traffic') return Response.json(await trafficView(v, Number(q.get('limit') ?? 200)))
     if (view === 'errors') return Response.json(await errorsView(ctx, v))
     if (view === 'media') return Response.json(await mediaView(v))

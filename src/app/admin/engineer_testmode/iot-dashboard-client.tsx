@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { CircuitDef, EdgeCommand } from '@gh/iot-contract'
+import { IOT_SOURCE_LABEL, IOT_STATUS_STALE_MS, expectedState } from '@/lib/iot-expected-state'
 import type { Overview } from './bench'
 
 type Target = 'LIVE' | 'SIMULATOR'
@@ -26,21 +27,8 @@ interface Today {
   reservations: TodayRes[]
 }
 
-/** 狀態回報超過這麼久沒更新，就不再當成現場實際狀態 */
-const STALE_MS = 10 * 60_000
-
-const SOURCE: Record<string, string> = {
-  BOOKING: '預約控制',
-  EVENT: '活動場次',
-  BLOCKED: '維護封場',
-  BUSINESS_HOURS: '營業時間',
-  NIGHT: '夜間規則',
-  CUSTOM: '自訂排程',
-  MANUAL: '手動控制',
-  ALWAYS_ON: '24 小時供電',
-  SCHEDULE_OFF: '排程關閉',
-  RESERVED: '預留',
-}
+const STALE_MS = IOT_STATUS_STALE_MS
+const SOURCE = IOT_SOURCE_LABEL
 
 const tpeTime = (ms: number, sec = false) =>
   new Date(ms).toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false, hour: '2-digit', minute: '2-digit', ...(sec ? { second: '2-digit' } : {}) })
@@ -50,15 +38,6 @@ const dur = (ms: number) => {
   return m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分鐘`
 }
 const ago = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)} 秒前` : ms < 3_600_000 ? `${Math.round(ms / 60_000)} 分前` : `${Math.round(ms / 3_600_000)} 小時前`)
-
-function expectedState(c: CircuitDef, plan: NonNullable<Overview['plan']>, t: number): { state: 'ON' | 'OFF'; source: string } {
-  const ovr = plan.overrides.find((o) => o.circuit === c.no)
-  if (ovr) return { state: ovr.state, source: 'MANUAL' }
-  if (c.kind === 'ALWAYS_ON') return { state: 'ON', source: 'ALWAYS_ON' }
-  if (c.kind === 'RESERVED') return { state: 'OFF', source: 'RESERVED' }
-  const iv = plan.timeline.find((i) => i.circuit === c.no && Date.parse(i.start) <= t && t < Date.parse(i.end))
-  return iv ? { state: 'ON', source: iv.reason } : { state: 'OFF', source: 'SCHEDULE_OFF' }
-}
 
 export function IotDashboardClient({ ov, target, q, post }: { ov: Overview | null; target: Target; q: Q; post: Post }) {
   const [t, setT] = useState(() => Date.now())

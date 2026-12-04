@@ -122,6 +122,17 @@ export async function errorsView(ctx: AdminContext, v: EngineerVenue) {
   return { traffic: traffic.slice(0, 100), commands: commands.slice(0, 100), events }
 }
 
+/** 連線對象切換紀錄（setTarget 寫入的稽核紀錄） */
+export async function targetHistoryView(ctx: AdminContext, v: EngineerVenue) {
+  const rows = await clientFor(ctx.tenant).auditLog.findMany({
+    where: { action: 'IOT_TARGET_SWITCH', target: v.siteCode },
+    orderBy: { createdAt: 'desc' },
+    take: 10,
+    select: { createdAt: true, actor: true, detail: true },
+  })
+  return { history: rows.map((r) => ({ at: r.createdAt.toISOString(), actor: r.actor, ...((r.detail ?? {}) as { from?: string; to?: string }) })) }
+}
+
 const COURT_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 const maskName = (s: string | null | undefined) => (s ? `${s.slice(0, 1)}${'○'.repeat(Math.max(1, Math.min(2, s.length - 1)))}` : null)
 
